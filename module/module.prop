@@ -6,3 +6,4 @@ author=4tide
 description=正式版 · 按应用调整触控采样率 · 双后端可选 · 监听自愈 · 默认关闭
 homepage=https://github.com/4tide/ColorOSTouch
 support=https://github.com/4tide/ColorOSTouch/issues
+updateJson=https://raw.githubusercontent.com/4tide/ColorOSTouch/main/update.json
