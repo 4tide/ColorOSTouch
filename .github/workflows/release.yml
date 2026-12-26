@@ -60,22 +60,33 @@ jobs:
 
           previous_tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_SHA^" 2>/dev/null || true)
           if [[ -n $previous_tag ]]; then
-            commits=$(git log --date=short --format='- %h (%ad) %s' "$previous_tag..$GITHUB_SHA" |
-              sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+            commit_range="${previous_tag}..${GITHUB_SHA}"
+            compare_link="[完整代码对比 / Full comparison](https://github.com/${GITHUB_REPOSITORY}/compare/${previous_tag}...${GITHUB_SHA})"
           else
-            commits=$(git log -10 --date=short --format='- %h (%ad) %s' "$GITHUB_SHA" |
-              sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+            commit_range="$GITHUB_SHA"
+            compare_link=''
           fi
-          [[ -n $commits ]] || commits='- No commit records found.'
 
-          notes=$(printf '%s\n\n%s\n\n%s\n\n%s\n\n<pre>\n%s\n</pre>' \
-            '**正式版**：模块会调用厂商触控 HAL 指令并修改系统运行状态，升级前请先备份当前可用版本。' \
-            '作者：FIOIU8' \
-            "Install \`$(basename "$ASSET")\`. One package contains both listeners: choose Rust first or Shell first in the WebUI advanced settings (Rust requires arm64-v8a and falls back to Shell automatically)." \
-            '## Git commits' "$commits")
+          commits=$(git log --no-merges --format="- %s ([%h](https://github.com/${GITHUB_REPOSITORY}/commit/%H))" "$commit_range" |
+            awk '!/^- chore\(release\):/')
+          [[ -n $commits ]] || commits='- 暂无提交记录 / No commits found.'
+
+          ci_run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          ci_badge="[![CI build passed](https://img.shields.io/badge/CI%20build-passed-2ea44f?style=flat-square&logo=githubactions&logoColor=white)](${ci_run_url})"
+          asset_name=$(basename "$ASSET")
+          install_note="安装 \`${asset_name}\`：单包包含 Shell 与 Rust 两种监听后端，可在 WebUI「高级设置 → 监听后端」中切换（Rust 需要 arm64-v8a，不可用时自动回退 Shell）。 / Install \`${asset_name}\`: one package includes both Shell and Rust listeners; choose in WebUI → Advanced settings → Listener backend (Rust requires arm64-v8a and falls back to Shell automatically)."
+          changes_heading="## 更新内容 / What's Changed"
+
+          if [[ -n $compare_link ]]; then
+            notes=$(printf '%s\n\n%s\n\n%s\n\n%s\n\n%s\n' \
+              "$ci_badge" "$install_note" "$changes_heading" "$compare_link" "$commits")
+          else
+            notes=$(printf '%s\n\n%s\n\n%s\n\n%s\n' \
+              "$ci_badge" "$install_note" "$changes_heading" "$commits")
+          fi
           release_url=$(gh release create "$TAG" "$ASSET" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "ColorOSTouch $TAG" \
             --notes "$notes")
-          printf 'Draft release: %s\n\nPackage: `%s`\n\n### Git commits\n\n<pre>\n%s\n</pre>\n' \
-            "$release_url" "$(basename "$ASSET")" "$commits" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Draft release: %s\n\nPackage: `%s`\n\n%s\n\n%s\n' \
+            "$release_url" "$asset_name" "$changes_heading" "$commits" >> "$GITHUB_STEP_SUMMARY"
