@@ -39,6 +39,14 @@
         <div><small data-i="foreground">前台应用</small><strong id="foreground">—</strong><span id="package" class="mono"></span></div>
       </div>
       <div id="shortcuts" class="quick-actions"></div>
+      <button id="about-card" class="about-card" type="button" data-label="aboutLabel" aria-label="关于 ColorOS Touch">
+        <span class="mark about-avatar" aria-hidden="true"><img id="about-avatar" src="avatar.png" alt="" width="40" height="40" decoding="async" referrerpolicy="no-referrer" draggable="false"></span>
+        <span class="about-text">
+          <strong data-i="aboutTitle">关于 ColorOS Touch</strong>
+          <small data-i="aboutDev">开发者 4tide · GitHub 开源项目</small>
+        </span>
+        <span class="about-arrow" aria-hidden="true"></span>
+      </button>
     </section>
 
     <section id="rules" aria-labelledby="rules-title" hidden>
@@ -142,6 +150,13 @@
   <dialog id="confirm-dialog">
     <form method="dialog" class="dialog-content"><h2 data-i="unsaved">有未保存的修改</h2><p data-i="leavePrompt">离开此页前，保存或放弃修改。</p>
       <div class="actions"><button value="cancel" data-i="cancel">取消</button><button value="discard" data-i="discard">撤销</button><button value="save" class="primary" data-i="save">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="about-dialog">
+    <form method="dialog" class="dialog-content">
+      <h2 data-i="about">关于</h2>
+      <p data-i="aboutPrompt">是否跳转到 GitHub 查看本项目？</p>
+      <div class="actions"><button value="cancel" data-i="cancel">取消</button><button value="open" class="primary" data-i="openGithub">前往 GitHub</button></div>
     </form>
   </dialog>
   <dialog id="dropdown-menu" class="dropdown-menu"><div id="dropdown-options" role="listbox"></div></dialog>

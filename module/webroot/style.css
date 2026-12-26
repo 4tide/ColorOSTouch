@@ -275,6 +275,45 @@ main { padding-bottom: calc(var(--nav-space) + 20px); }
 .quick-actions button:last-child:not(:only-child), .connected button:last-child { border-radius: 8px 24px 24px 8px; }
 .quick-actions button:enabled:active, .connected button:enabled:active { border-radius: 18px; }
 .quick-actions button:only-child { flex: 0 1 auto; }
+.about-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  margin-top: 13px;
+  padding: 14px 18px 14px 16px;
+  border-radius: 26px;
+  background: var(--surface-low);
+  color: var(--on-surface);
+  text-align: start;
+  transition: border-radius var(--motion), background-color var(--motion);
+}
+.about-card:enabled:active { border-radius: 18px; }
+.about-card .mark { width: 40px; height: 40px; }
+.about-avatar { position: relative; overflow: hidden; border-radius: 12px; }
+.about-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+.about-card .about-text { display: grid; gap: 3px; min-width: 0; }
+.about-card strong { font-size: .95rem; font-weight: 730; overflow-wrap: anywhere; }
+.about-card small { color: var(--on-surface-variant); font-size: .76rem; font-weight: 600; overflow-wrap: anywhere; }
+.about-arrow {
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  color: var(--on-surface-variant);
+}
 .connected { gap: 4px; }
 .global-control, .inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
 .global-control { padding: 10px 13px 10px 17px; margin-bottom: 12px; background: var(--tertiary-container); color: var(--on-tertiary-container); font-weight: 710; }

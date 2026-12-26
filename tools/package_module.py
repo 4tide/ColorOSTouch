@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = (
     "module.prop", "edition.conf", "customize.sh", "service.sh", "uninstall.sh", "profile.sh", "worker.sh",
     "app_names.conf", "monitor_config.conf", "rate_code.conf", "touch_enabled.flag", "touch_opt.conf",
-    "webroot/index.html", "webroot/script.js", "webroot/style.css",
+    "webroot/index.html", "webroot/script.js", "webroot/style.css", "webroot/avatar.png",
 )
 EXECUTABLE = {"customize.sh", "service.sh", "uninstall.sh", "bin/touch-listener"}
 

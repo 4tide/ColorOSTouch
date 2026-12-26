@@ -113,6 +113,7 @@ if (typeof document !== 'undefined') (() => {
   const manager = window.ksu || window.magisk;
   const preview = !manager?.exec;
   const packagePattern = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/;
+  const projectUrl = 'https://github.com/4tide/ColorOSTouch';
   // Control operations can wait on worker cleanup; keep the UI timeout above
   // the server-side worst case instead of reporting a false failure.
   const execTimeout = { restart: 40000, enable: 40000, disable: 65000, save: 40000, resync: 40000 };
@@ -129,6 +130,7 @@ if (typeof document !== 'undefined') (() => {
     power_unknown:'无法确认屏幕状态', rust_unavailable:'此安装包或设备不支持 Rust 监听', rust_start_failed:'Rust 监听无法启动，正在重试', rust_unstable:'Rust 监听不稳定，正在重试', rust_failed:'Rust 监听失败，已降级为 Shell 监听', rust_binary_missing:'Rust 监听文件缺失，已降级为 Shell 监听', rust_abi_unsupported:'设备架构不支持 Rust 监听，已降级为 Shell 监听', rust_elf_invalid:'Rust 监听文件损坏，已降级为 Shell 监听', worker_exited:'工作进程已退出，正在重试',
     restart:'重试启动', resyncSent:'已请求重新检测', restore_failed:'停用时未能恢复全局档', compatibility:'兼容档', readOnly:'读取配置失败，请刷新重试', saved_not_applied:'配置已保存，但服务未确认应用，请重新启用或重启服务', resync_failed:'服务未能确认重新检测', lock_unavailable:'未找到可用的 flock，模块无法安全运行', keyguard_unknown:'无法确认锁屏状态，已使用全局档', worker_unresponsive:'工作进程无响应，正在恢复', restored:'全局档已恢复', preview:'浏览器预览',
     rust_fallback:'Rust 监听不可用，当前由 Shell 监听接管。点击“重新检测”重试 Rust。', restarted:'已重启服务', rustFirst:'Rust 优先', shellFirst:'Shell 优先',
+    about:'关于', aboutLabel:'关于', aboutTitle:'关于 ColorOS Touch', aboutDev:'开发者 4tide · GitHub 开源项目', aboutPrompt:'是否跳转到 GitHub 查看本项目？', openGithub:'前往 GitHub',
   };
   const en = {
     overview:'Overview', rules:'Rules', diagnostics:'Diagnostics', preferences:'Preferences', theme:'Theme', language:'Language', system:'System', light:'Light', dark:'Dark', done:'Done', nav:'Main navigation',
@@ -143,6 +145,7 @@ if (typeof document !== 'undefined') (() => {
     power_unknown:'Screen state could not be confirmed', rust_unavailable:'Rust is unavailable on this build or device', rust_start_failed:'Rust listener could not start. Retrying.', rust_unstable:'Rust listener is unstable. Retrying.', rust_failed:'Rust listener failed. Using the Shell listener.', rust_binary_missing:'Rust listener is missing. Using the Shell listener.', rust_abi_unsupported:'This device cannot run the Rust listener. Using the Shell listener.', rust_elf_invalid:'Rust listener is damaged. Using the Shell listener.', worker_exited:'Worker stopped. Retrying.',
     restart:'Retry start', resyncSent:'Detection requested', restore_failed:'Could not restore the global setting on stop', compatibility:'Compatibility rate', readOnly:'Could not read profile. Refresh to retry.', saved_not_applied:'Saved, but the service did not confirm applying the profile. Restart the service.', resync_failed:'The service did not confirm detection.', lock_unavailable:'This device has no usable flock; the module cannot run safely.', keyguard_unknown:'Lock screen state is unknown. Using the global preset.', worker_unresponsive:'Worker is unresponsive. Recovering.', restored:'Global preset restored', preview:'Browser preview',
     rust_fallback:'The Rust listener is unavailable; the Shell listener is handling events. Use Detect again to retry Rust.', restarted:'Service restarted', rustFirst:'Prefer Rust', shellFirst:'Prefer Shell',
+    about:'About', aboutLabel:'About', aboutTitle:'About ColorOS Touch', aboutDev:'Developer 4tide · Open source on GitHub', aboutPrompt:'Open this project on GitHub?', openGithub:'Open GitHub',
   };
 
   const readPref = (key, fallback) => {
@@ -930,6 +933,26 @@ if (typeof document !== 'undefined') (() => {
     catch (error) { notify(error.message || 'failed', true); }
     finally { setBusy(false); }
   }
+  async function openProjectConfirm() {
+    const dialog = $('about-dialog');
+    if (dialog.open) return;
+    dialog.returnValue = 'cancel';
+    const result = new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true }));
+    openDialog(dialog);
+    if ((await result) !== 'open') return;
+    openProject();
+  }
+  function openProject() {
+    // A real anchor keeps _blank working in WebViews that open external links
+    // through shouldOverrideUrlLoading instead of window.open.
+    const link = document.createElement('a');
+    link.href = projectUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
   function bindDraft(id, key, property = 'value') {
     $(id).addEventListener('input', () => {
       if (!profile) return;
@@ -960,6 +983,15 @@ if (typeof document !== 'undefined') (() => {
     $('restart').onclick = runRestart;
     $('refresh').onclick = () => { if (!profile) fetchProfile(); refreshStatus(); };
     $('preferences').onclick = () => openDialog($('prefs-dialog'));
+    $('about-card').onclick = openProjectConfirm;
+    // The avatar is bundled locally as a validated PNG; if it is missing or
+    // damaged, fall back to the CSS brand mark instead of a broken image.
+    const avatar = $('about-avatar');
+    if (avatar) {
+      const dropAvatar = () => avatar.remove();
+      if (avatar.complete) { if (!avatar.naturalWidth) dropAvatar(); }
+      else avatar.addEventListener('error', dropAvatar, { once: true });
+    }
     $('add-rule').onclick = () => {
       if (!profile) return;
       appInput.value = '';
