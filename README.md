@@ -5,7 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/FIOIU8/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/FIOIU8/ColorOSTouch/releases/latest)
 [![Module version](https://img.shields.io/badge/module%20version-2.3.1-007ec6?style=flat-square)](https://github.com/FIOIU8/ColorOSTouch/blob/main/module/module.prop)
 [![Platform](https://img.shields.io/badge/platform-ColorOS%2013%2B%20%7C%20Android%2013%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#前置条件)
-[![Code license](https://img.shields.io/github/license/FIOIU8/ColorOSTouch?style=flat-square&label=code%20license)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/FIOIU8/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/FIOIU8/ColorOSTouch/actions/workflows/release.yml)
 [![Stars](https://img.shields.io/github/stars/FIOIU8/ColorOSTouch?style=flat-square&label=stars&logo=github)](https://github.com/FIOIU8/ColorOSTouch/stargazers)
 [![Forks](https://img.shields.io/github/forks/FIOIU8/ColorOSTouch?style=flat-square&label=forks&logo=github)](https://github.com/FIOIU8/ColorOSTouch/forks)
@@ -156,4 +156,6 @@ adb shell "cd /data/local/tmp/coloros-measure.XXXX && /system/bin/sh measure_lis
 
 作者 / 维护者：**FIOIU8**
 
-本项目使用 [MIT License](LICENSE) 发布。
+本项目当前使用 [MITNC-1.1 License](LICENSE)（MIT + No Capture License）发布。
+
+> 说明：协议中的 `NC` 指 **No Capture**，并非非商业限制（NonCommercial）。非排除方（非 Excluded Party）的个人与企业可自由使用、修改、再分发及商业销售。该协议属于源码可用（Source-Available）协议，非 OSI 开源协议；在更换许可证之前以 MIT License 发布的旧版本仍保持原 MIT 授权。

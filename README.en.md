@@ -5,7 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/FIOIU8/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/FIOIU8/ColorOSTouch/releases/latest)
 [![Module version](https://img.shields.io/badge/module%20version-2.3.1-007ec6?style=flat-square)](https://github.com/FIOIU8/ColorOSTouch/blob/main/module/module.prop)
 [![Platform](https://img.shields.io/badge/platform-ColorOS%2013%2B%20%7C%20Android%2013%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#prerequisites)
-[![Code license](https://img.shields.io/github/license/FIOIU8/ColorOSTouch?style=flat-square&label=code%20license)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/FIOIU8/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/FIOIU8/ColorOSTouch/actions/workflows/release.yml)
 [![Stars](https://img.shields.io/github/stars/FIOIU8/ColorOSTouch?style=flat-square&label=stars&logo=github)](https://github.com/FIOIU8/ColorOSTouch/stargazers)
 [![Forks](https://img.shields.io/github/forks/FIOIU8/ColorOSTouch?style=flat-square&label=forks&logo=github)](https://github.com/FIOIU8/ColorOSTouch/forks)
@@ -156,4 +156,6 @@ Report issues through [GitHub Issues](https://github.com/FIOIU8/ColorOSTouch/iss
 
 Author / maintainer: **FIOIU8**
 
-Released under the [MIT License](LICENSE).
+Currently released under the [MITNC-1.1 License](LICENSE) (MIT + No Capture License).
+
+> Note: `NC` stands for **No Capture**, not NonCommercial. Individuals and organizations that are not an Excluded Party may freely use, modify, redistribute, and sell the Work, including for commercial purposes. MITNC-1.1 is a source-available license, not an OSI-approved open source license. Earlier versions released under the MIT License before the license change remain under MIT.
