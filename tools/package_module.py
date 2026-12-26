@@ -36,6 +36,18 @@ def payload_from(ref):
             if not entry.startswith((b"100644 blob ", b"100755 blob ")):
                 raise ValueError(f"Missing regular file at {ref}: {source}")
             yield name, git("show", f"{ref}:{source}")
+    # Every distributed copy must carry the full license text (MITNC-1.1 section 1).
+    license_name = "LICENSE"
+    if ref == "--worktree":
+        source = ROOT / license_name
+        if not source.is_file() or source.is_symlink():
+            raise ValueError(f"Missing regular file: {source}")
+        yield license_name, source.read_bytes()
+    else:
+        entry = git("ls-tree", ref, "--", license_name)
+        if not entry.startswith((b"100644 blob ", b"100755 blob ")):
+            raise ValueError(f"Missing regular file at {ref}: {license_name}")
+        yield license_name, git("show", f"{ref}:{license_name}")
 
 
 def unix_mode(name):

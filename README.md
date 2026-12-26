@@ -104,7 +104,7 @@ cargo test --locked --manifest-path native/Cargo.toml
 bash tools/package_module.sh --worktree
 ```
 
-打包脚本默认使用 Python 3；Windows 上会自动回退到 `python`，也可以用 `COLOROS_PYTHON` 指定解释器。默认以 `HEAD` 的模块内容打包，`--worktree` 读取本地改动。只传 `--worktree` 时生成不含 native 监听器的开发包；同时提供 Rust 二进制时生成发布用的合并包：
+打包脚本默认使用 Python 3；Windows 上会自动回退到 `python`，也可以用 `COLOROS_PYTHON` 指定解释器。默认以 `HEAD` 的模块内容打包，`--worktree` 读取本地改动；包内根目录均附带仓库的 `LICENSE`。只传 `--worktree` 时生成不含 native 监听器的开发包；同时提供 Rust 二进制时生成发布用的合并包：
 
 ```sh
 rustup target add aarch64-linux-android

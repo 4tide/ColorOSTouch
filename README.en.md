@@ -104,7 +104,7 @@ cargo test --locked --manifest-path native/Cargo.toml
 bash tools/package_module.sh --worktree
 ```
 
-The packaging script uses Python 3 by default, falls back to `python` on Windows, and honours `COLOROS_PYTHON` (Python 3.8+). It packages the module content at `HEAD` by default; `--worktree` reads local changes. `--worktree` alone produces a development package without the native listener; providing the Rust binary as well produces the merged release package:
+The packaging script uses Python 3 by default, falls back to `python` on Windows, and honours `COLOROS_PYTHON` (Python 3.8+). It packages the module content at `HEAD` by default; `--worktree` reads local changes. Every package also includes the repository `LICENSE` at the archive root. `--worktree` alone produces a development package without the native listener; providing the Rust binary as well produces the merged release package:
 
 ```sh
 rustup target add aarch64-linux-android
