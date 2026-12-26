@@ -37,7 +37,7 @@ A KernelSU / Magisk module that switches ColorOS touch sampling rate presets bas
 | Shell | All devices | Reads events through `logcat`; runs no native code. |
 | Rust | `arm64-v8a` | A native listener reads and merges events with lower CPU; falls back to Shell when unavailable. |
 
-Choose **Prefer Rust** or **Prefer Shell** in WebUI → Advanced → Listener backend. The choice is stored in the profile, switching needs no reinstall or service restart, it survives upgrades, and new installs default to Shell.
+Choose **Prefer Rust** or **Prefer Shell** in WebUI → Preferences (top-right) → Listener backend. The choice is saved immediately and reloads the service configuration; no reinstall or manual restart is needed, it survives upgrades, and new installs default to Shell.
 
 With Rust preferred, the listener temporarily falls back to Shell if file/ABI checks fail, after three failed cold-start attempts, or after three failures and at least 60 seconds since the first failure of a previously ready listener: the diagnostics page shows a banner, “Detect again” retries Rust, and it is retried automatically after 30 minutes. The fallback does not survive a reboot.
 

@@ -458,7 +458,7 @@ if (typeof document !== 'undefined') (() => {
     document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
     for (const element of document.querySelectorAll('[data-i]')) element.textContent = t(element.dataset.i);
     for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t(element.dataset.label));
-    for (const id of ['theme', 'language', 'global-rate', 'app-rate']) syncDropdown($(id));
+    for (const id of ['theme', 'language', 'backend', 'global-rate', 'app-rate']) syncDropdown($(id));
     $('search').placeholder = t('search');
     if (rawLog) $('log-output').textContent = rawLog;
     renderRules();
@@ -525,6 +525,7 @@ if (typeof document !== 'undefined') (() => {
     $('fallback-items').value = profile.watch;
     $('poll-interval').value = profile.interval;
     $('backend').value = profile.backend;
+    syncDropdown($('backend'));
     renderRules();
     renderShortcuts();
     updateDirty();
@@ -549,7 +550,8 @@ if (typeof document !== 'undefined') (() => {
     $('restart').hidden = !(status.enabled === '1' && ['stopped', 'starting', 'degraded'].includes(state));
     $('restart').disabled = busy || status.enabled !== '1';
     // Without a usable native listener the preference cannot be honoured.
-    $('backend').disabled = busy || status.experimental !== '1';
+    $('backend').disabled = !profile || busy || status.experimental !== '1';
+    syncDropdown($('backend'));
     const rows = [
       ['state', t(state)], ['backend', status.backend || '—'],
       ['release', t('official')],
@@ -987,10 +989,19 @@ if (typeof document !== 'undefined') (() => {
     bindDraft('fallback-enabled', 'fallback', 'checked');
     bindDraft('fallback-items', 'watch');
     bindDraft('poll-interval', 'interval');
-    $('backend').addEventListener('change', () => {
-      if (!profile) return;
-      profile.backend = $('backend').value;
+    $('backend').addEventListener('change', async () => {
+      if (!profile || busy) return;
+      const previous = profile.backend;
+      const next = $('backend').value;
+      if (next === previous) return;
+      profile.backend = next;
       updateDirty();
+      if (!(await save())) {
+        profile.backend = previous;
+        $('backend').value = previous;
+        syncDropdown($('backend'));
+        updateDirty();
+      }
     });
     $('search').oninput = renderRules;
     $('save').onclick = save;

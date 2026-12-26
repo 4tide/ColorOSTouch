@@ -235,8 +235,9 @@ async function run() {
     assert.equal(await page.locator('#shortcut-action-0-trigger').evaluate(button => document.activeElement === button), true);
     await page.locator('#shortcut-rate-0-trigger').click();
     await menu.getByRole('option', { name: '125 Hz' }).click();
-    assert.equal(await page.locator('#backend').count(), 1);
-    assert.equal(await page.locator('#backend').inputValue(), 'shell');
+    assert.equal(await page.locator('#advanced #backend').count(), 0);
+    assert.equal(await page.locator('#prefs-dialog #backend').count(), 1);
+    assert.equal(await page.locator('#prefs-dialog #backend').inputValue(), 'shell');
     await page.locator('#advanced summary').click();
     await page.evaluate(() => { window.failApply = true; });
     await page.locator('#save').click();
@@ -249,6 +250,8 @@ async function run() {
     await page.locator('#load-logs').click();
     await page.getByText('rate=360 foreground=com.example.game', { exact: true }).waitFor();
     await page.locator('#preferences').click();
+    assert.equal(await page.locator('#prefs-dialog #backend').isVisible(), false);
+    assert.equal(await page.locator('#backend-trigger').isVisible(), true);
     await page.locator('#theme-trigger').click();
     await menu.getByRole('option', { name: '深色' }).click();
     await page.locator('#language-trigger').click();
