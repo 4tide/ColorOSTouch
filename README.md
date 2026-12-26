@@ -2,15 +2,15 @@
 
 > **语言 / Language**: 简体中文 | [English](README.en.md)
 
-[![Latest release](https://img.shields.io/github/v/release/FIOIU8/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/FIOIU8/ColorOSTouch/releases/latest)
-[![Module version](https://img.shields.io/badge/module%20version-2.3.1-007ec6?style=flat-square)](https://github.com/FIOIU8/ColorOSTouch/blob/main/module/module.prop)
+[![Latest release](https://img.shields.io/github/v/release/4tide/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/4tide/ColorOSTouch/releases/latest)
+[![Module version](https://img.shields.io/badge/module%20version-2.3.1-007ec6?style=flat-square)](https://github.com/4tide/ColorOSTouch/blob/main/module/module.prop)
 [![Platform](https://img.shields.io/badge/platform-ColorOS%2013%2B%20%7C%20Android%2013%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#前置条件)
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
-[![Release workflow](https://img.shields.io/github/actions/workflow/status/FIOIU8/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/FIOIU8/ColorOSTouch/actions/workflows/release.yml)
-[![Stars](https://img.shields.io/github/stars/FIOIU8/ColorOSTouch?style=flat-square&label=stars&logo=github)](https://github.com/FIOIU8/ColorOSTouch/stargazers)
-[![Forks](https://img.shields.io/github/forks/FIOIU8/ColorOSTouch?style=flat-square&label=forks&logo=github)](https://github.com/FIOIU8/ColorOSTouch/forks)
-[![Issues](https://img.shields.io/github/issues/FIOIU8/ColorOSTouch?style=flat-square&label=issues&logo=github)](https://github.com/FIOIU8/ColorOSTouch/issues)
-[![Last commit](https://img.shields.io/github/last-commit/FIOIU8/ColorOSTouch?style=flat-square&label=last%20commit&logo=github)](https://github.com/FIOIU8/ColorOSTouch/commits/main)
+[![Release workflow](https://img.shields.io/github/actions/workflow/status/4tide/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/4tide/ColorOSTouch/actions/workflows/release.yml)
+[![Stars](https://img.shields.io/github/stars/4tide/ColorOSTouch?style=flat-square&label=stars&logo=github)](https://github.com/4tide/ColorOSTouch/stargazers)
+[![Forks](https://img.shields.io/github/forks/4tide/ColorOSTouch?style=flat-square&label=forks&logo=github)](https://github.com/4tide/ColorOSTouch/forks)
+[![Issues](https://img.shields.io/github/issues/4tide/ColorOSTouch?style=flat-square&label=issues&logo=github)](https://github.com/4tide/ColorOSTouch/issues)
+[![Last commit](https://img.shields.io/github/last-commit/4tide/ColorOSTouch?style=flat-square&label=last%20commit&logo=github)](https://github.com/4tide/ColorOSTouch/commits/main)
 
 按前台应用自动切换 ColorOS 触控采样率档位的 KernelSU / Magisk 模块。模块默认关闭，安装后可在支持 WebUI 的模块管理器中启用。
 
@@ -30,7 +30,7 @@
 
 ## 安装包与监听后端
 
-[Releases](https://github.com/FIOIU8/ColorOSTouch/releases) 只提供一个安装包 `ColorOSTouch-vX.Y.Z.zip`，其中同时包含两套事件监听：
+[Releases](https://github.com/4tide/ColorOSTouch/releases) 只提供一个安装包 `ColorOSTouch-vX.Y.Z.zip`，其中同时包含两套事件监听：
 
 | 监听后端 | 适用 | 说明 |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Rust 优先时，若文件或 ABI 检查失败、冷启动连续失败 3 次，�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/FIOIU8/ColorOSTouch/releases) 下载对应安装包。
+1. 从 [Releases](https://github.com/4tide/ColorOSTouch/releases) 下载对应安装包。
 2. 在 KernelSU / Magisk 管理器中安装 ZIP 并重启。
 3. 打开模块 WebUI，在概览页启用模块。
 4. 在「规则」页添加应用与目标档位。
@@ -150,11 +150,11 @@ adb shell "cd /data/local/tmp/coloros-measure.XXXX && /system/bin/sh measure_lis
 
 ## 反馈
 
-请通过 [GitHub Issues](https://github.com/FIOIU8/ColorOSTouch/issues) 反馈问题，并附上设备型号、ColorOS 版本、监听后端（Shell / Rust）、复现步骤和诊断页日志。
+请通过 [GitHub Issues](https://github.com/4tide/ColorOSTouch/issues) 反馈问题，并附上设备型号、ColorOS 版本、监听后端（Shell / Rust）、复现步骤和诊断页日志。
 
 ## 作者与许可证
 
-作者 / 维护者：**FIOIU8**
+作者 / 维护者：**4tide**
 
 本项目当前使用 [MITNC-1.1 License](LICENSE)（MIT + No Capture License）发布。
 

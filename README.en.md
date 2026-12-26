@@ -2,15 +2,15 @@
 
 > **Language**: [简体中文](README.md) | English
 
-[![Latest release](https://img.shields.io/github/v/release/FIOIU8/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/FIOIU8/ColorOSTouch/releases/latest)
-[![Module version](https://img.shields.io/badge/module%20version-2.3.1-007ec6?style=flat-square)](https://github.com/FIOIU8/ColorOSTouch/blob/main/module/module.prop)
+[![Latest release](https://img.shields.io/github/v/release/4tide/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/4tide/ColorOSTouch/releases/latest)
+[![Module version](https://img.shields.io/badge/module%20version-2.3.1-007ec6?style=flat-square)](https://github.com/4tide/ColorOSTouch/blob/main/module/module.prop)
 [![Platform](https://img.shields.io/badge/platform-ColorOS%2013%2B%20%7C%20Android%2013%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#prerequisites)
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
-[![Release workflow](https://img.shields.io/github/actions/workflow/status/FIOIU8/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/FIOIU8/ColorOSTouch/actions/workflows/release.yml)
-[![Stars](https://img.shields.io/github/stars/FIOIU8/ColorOSTouch?style=flat-square&label=stars&logo=github)](https://github.com/FIOIU8/ColorOSTouch/stargazers)
-[![Forks](https://img.shields.io/github/forks/FIOIU8/ColorOSTouch?style=flat-square&label=forks&logo=github)](https://github.com/FIOIU8/ColorOSTouch/forks)
-[![Issues](https://img.shields.io/github/issues/FIOIU8/ColorOSTouch?style=flat-square&label=issues&logo=github)](https://github.com/FIOIU8/ColorOSTouch/issues)
-[![Last commit](https://img.shields.io/github/last-commit/FIOIU8/ColorOSTouch?style=flat-square&label=last%20commit&logo=github)](https://github.com/FIOIU8/ColorOSTouch/commits/main)
+[![Release workflow](https://img.shields.io/github/actions/workflow/status/4tide/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/4tide/ColorOSTouch/actions/workflows/release.yml)
+[![Stars](https://img.shields.io/github/stars/4tide/ColorOSTouch?style=flat-square&label=stars&logo=github)](https://github.com/4tide/ColorOSTouch/stargazers)
+[![Forks](https://img.shields.io/github/forks/4tide/ColorOSTouch?style=flat-square&label=forks&logo=github)](https://github.com/4tide/ColorOSTouch/forks)
+[![Issues](https://img.shields.io/github/issues/4tide/ColorOSTouch?style=flat-square&label=issues&logo=github)](https://github.com/4tide/ColorOSTouch/issues)
+[![Last commit](https://img.shields.io/github/last-commit/4tide/ColorOSTouch?style=flat-square&label=last%20commit&logo=github)](https://github.com/4tide/ColorOSTouch/commits/main)
 
 A KernelSU / Magisk module that switches ColorOS touch sampling rate presets based on the foreground app. The module is disabled by default and can be enabled after installation from a module manager that supports WebUI.
 
@@ -30,7 +30,7 @@ A KernelSU / Magisk module that switches ColorOS touch sampling rate presets bas
 
 ## Package and listener backends
 
-[Releases](https://github.com/FIOIU8/ColorOSTouch/releases) provide a single package, `ColorOSTouch-vX.Y.Z.zip`, containing both event listeners:
+[Releases](https://github.com/4tide/ColorOSTouch/releases) provide a single package, `ColorOSTouch-vX.Y.Z.zip`, containing both event listeners:
 
 | Listener backend | Applies to | Description |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ A kernel lock is required: `flock` must be available from the system or the modu
 
 ## Installation
 
-1. Download the package from [Releases](https://github.com/FIOIU8/ColorOSTouch/releases).
+1. Download the package from [Releases](https://github.com/4tide/ColorOSTouch/releases).
 2. Install the ZIP in the KernelSU / Magisk manager and reboot.
 3. Open the module WebUI and enable the module on the overview page.
 4. Add apps and target presets on the Rules page.
@@ -150,11 +150,11 @@ Record CPU time, scheduler wakeups, and process starts for the module process an
 
 ## Feedback
 
-Report issues through [GitHub Issues](https://github.com/FIOIU8/ColorOSTouch/issues) and include the device model, ColorOS version, listener backend (Shell / Rust), reproduction steps, and diagnostics logs.
+Report issues through [GitHub Issues](https://github.com/4tide/ColorOSTouch/issues) and include the device model, ColorOS version, listener backend (Shell / Rust), reproduction steps, and diagnostics logs.
 
 ## Author and license
 
-Author / maintainer: **FIOIU8**
+Author / maintainer: **4tide**
 
 Currently released under the [MITNC-1.1 License](LICENSE) (MIT + No Capture License).
 
