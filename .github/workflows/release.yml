@@ -74,7 +74,7 @@ jobs:
           ci_run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           ci_badge="[![CI build passed](https://img.shields.io/badge/CI%20build-passed-2ea44f?style=flat-square&logo=githubactions&logoColor=white)](${ci_run_url})"
           asset_name=$(basename "$ASSET")
-          install_note="安装 \`${asset_name}\`：单包包含 Shell 与 Rust 两种监听后端，可在 WebUI「高级设置 → 监听后端」中切换（Rust 需要 arm64-v8a，不可用时自动回退 Shell）。 / Install \`${asset_name}\`: one package includes both Shell and Rust listeners; choose in WebUI → Advanced settings → Listener backend (Rust requires arm64-v8a and falls back to Shell automatically)."
+          install_note="安装 \`${asset_name}\`：单包包含 Shell 与 Rust 两种监听后端，可在 WebUI 右上角「界面设置 → 监听后端」中切换（Rust 需要 arm64-v8a，不可用时自动回退 Shell）。 / Install \`${asset_name}\`: one package includes both Shell and Rust listeners; choose Listener backend in WebUI → Preferences (top-right) (Rust requires arm64-v8a and falls back to Shell automatically)."
           changes_heading="## 更新内容 / What's Changed"
 
           if [[ -n $compare_link ]]; then
