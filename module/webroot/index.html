@@ -159,6 +159,14 @@
       <div class="actions"><button value="cancel" data-i="cancel">取消</button><button value="open" class="primary" data-i="openGithub">前往 GitHub</button></div>
     </form>
   </dialog>
+  <dialog id="star-dialog" tabindex="-1">
+    <form method="dialog" class="dialog-content star-dialog">
+      <div class="star-emoji" aria-hidden="true">🎉</div>
+      <h2 data-i="starTitle">ColorOS Touch 陪了你两天啦</h2>
+      <p data-i="starPrompt">✨ 这是一个用爱发电的开源小项目。如果这 48 小时里它没给你添乱，甚至让手机顺手了一点，欢迎去 GitHub 点颗 Star 鼓励一下作者。</p>
+      <div class="actions"><button value="not_starred" data-i="starLater">以后再说</button><button value="opened" class="primary" data-i="starGo">去 GitHub 点 Star</button></div>
+    </form>
+  </dialog>
   <dialog id="dropdown-menu" class="dropdown-menu"><div id="dropdown-options" role="listbox"></div></dialog>
 </body>
 </html>

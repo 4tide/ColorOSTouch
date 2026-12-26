@@ -10,6 +10,8 @@ SH=${COLOROS_SHELL:-/system/bin/sh}
 CONFIG="$MODDIR/touch_profile.conf"
 FLAG="$MODDIR/touch_enabled.flag"
 LOG="$RUN/touch.log"
+STAR_FILE="$RUN/star_prompt.conf"
+STAR_DELAY=172800
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 valid_package() {
@@ -449,6 +451,66 @@ restore_if_needed() {
     return 1
 }
 
+# The star prompt is shown once after 48 hours of first WebUI use. Either
+# answer is written to a persistent runtime file and the prompt stays closed.
+star_write() {
+    local temp
+    init_runtime || return 1
+    temp=$(mktemp "$RUN/.star_prompt.XXXXXX") || return 1
+    if printf 'first_seen=%s\ndecision=%s\ndecided_at=%s\n' "$1" "$2" "$3" > "$temp" &&
+        chmod 0600 "$temp" && mv -f "$temp" "$STAR_FILE"; then
+        return 0
+    fi
+    rm -f "$temp"
+    return 1
+}
+star_load() {
+    local key value
+    star_first_seen= star_decision=pending star_decided_at=0
+    [ -f "$STAR_FILE" ] && [ ! -L "$STAR_FILE" ] || return 0
+    while IFS='=' read -r key value; do
+        case "$key:$value" in
+            first_seen:*|decided_at:*)
+                case "$value" in ''|*[!0-9]*) ;; *)
+                    [ "${#value}" -le 12 ] || continue
+                    if [ "$key" = first_seen ]; then star_first_seen=$value; else star_decided_at=$value; fi
+                ;; esac
+                ;;
+            decision:pending|decision:starred|decision:not_starred|decision:opened) star_decision=$value ;;
+        esac
+    done < "$STAR_FILE"
+}
+star_state() {
+    local current=${1:-$(clock)} due=0
+    init_runtime || return 1
+    star_load
+    if [ -z "$star_first_seen" ] || [ "$star_first_seen" = 0 ] || [ "$current" -lt "$star_first_seen" ]; then
+        star_first_seen=$current
+        star_write "$star_first_seen" "$star_decision" "$star_decided_at" || return 1
+    fi
+    if [ "$star_decision" = pending ] && [ "$((current - star_first_seen))" -ge "$STAR_DELAY" ]; then due=1; fi
+    printf 'first_seen=%s\ndecision=%s\ndecided_at=%s\ndue=%s\n' \
+        "$star_first_seen" "$star_decision" "$star_decided_at" "$due"
+}
+star_choose() {
+    local choice=$1 current
+    case "$choice" in starred|not_starred|opened) ;; *) return 1 ;; esac
+    current=$(clock)
+    init_runtime || return 1
+    star_load
+    if [ "$star_decision" != pending ]; then
+        star_state "$current"
+        return
+    fi
+    if [ -z "$star_first_seen" ] || [ "$star_first_seen" = 0 ] || [ "$current" -lt "$star_first_seen" ]; then
+        star_first_seen=$current
+    fi
+    star_decision=$choice
+    star_decided_at=$current
+    star_write "$star_first_seen" "$star_decision" "$star_decided_at" || return 1
+    star_state "$current"
+}
+
 case "${1:-}" in
     --supervise) supervise ;;
     --worker) SESSION=$2; worker_main ;;
@@ -464,6 +526,13 @@ case "${1:-}" in
         cat "$CONFIG"
         ;;
     status) show_status ;;
+    star)
+        if [ -n "${2:-}" ]; then
+            star_choose "$2" || fail star_failed
+        else
+            star_state || fail star_failed
+        fi
+        ;;
     logs) if [ -f "$LOG" ]; then tail -n 100 "$LOG"; fi ;;
     apps) limited cmd package list packages -3 ;;
     enable)

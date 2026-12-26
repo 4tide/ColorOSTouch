@@ -336,5 +336,61 @@ if command -v flock >/dev/null 2>&1; then
     check config-save-wins-during-recovery 0 $?
 fi
 
+COLOROS_RUNTIME_DIR=$work/star bash -c '
+    eval "$(cat "$PREFIX")"
+    now=1000000
+    clock() { printf "%s\n" "$now"; }
+    out=$(star_state) || exit 10
+    printf "%s\n" "$out" | grep -qx first_seen=1000000 || exit 11
+    printf "%s\n" "$out" | grep -qx decision=pending || exit 12
+    printf "%s\n" "$out" | grep -qx due=0 || exit 13
+    grep -qx first_seen=1000000 "$STAR_FILE" || exit 14
+    now=$((1000000 + 172799))
+    star_state | grep -qx due=0 || exit 15
+    now=$((1000000 + 172800))
+    star_state | grep -qx due=1 || exit 16
+    ! star_choose bogus >/dev/null 2>&1 || exit 17
+    out=$(star_choose starred) || exit 18
+    printf "%s\n" "$out" | grep -qx decision=starred || exit 19
+    printf "%s\n" "$out" | grep -qx due=0 || exit 20
+    grep -qx "decided_at=$now" "$STAR_FILE" || exit 21
+    # The first recorded answer is final.
+    star_choose not_starred | grep -qx decision=starred || exit 22
+    grep -qx decision=starred "$STAR_FILE" || exit 23
+    # A clock rollback resets an undecided start instead of staying due.
+    printf "first_seen=900000\ndecision=pending\ndecided_at=0\n" > "$STAR_FILE"
+    now=800000
+    star_state | grep -qx due=0 || exit 24
+    grep -qx first_seen=800000 "$STAR_FILE" || exit 25
+' self
+check star-prompt-state 0 $?
+
+COLOROS_RUNTIME_DIR=$work/star-not bash -c '
+    eval "$(cat "$PREFIX")"
+    now=2000000
+    clock() { printf "%s\n" "$now"; }
+    init_runtime
+    printf "first_seen=1000000\ndecision=pending\ndecided_at=0\n" > "$STAR_FILE"
+    star_choose not_starred | grep -qx decision=not_starred || exit 10
+    now=3000000
+    out=$(star_state)
+    printf "%s\n" "$out" | grep -qx decision=not_starred || exit 11
+    printf "%s\n" "$out" | grep -qx due=0 || exit 12
+' self
+check star-prompt-not-starred 0 $?
+
+COLOROS_RUNTIME_DIR=$work/star-opened bash -c '
+    eval "$(cat "$PREFIX")"
+    now=2500000
+    clock() { printf "%s\n" "$now"; }
+    init_runtime
+    printf "first_seen=1000000\ndecision=pending\ndecided_at=0\n" > "$STAR_FILE"
+    star_choose opened | grep -qx decision=opened || exit 10
+    grep -qx decision=opened "$STAR_FILE" || exit 11
+    now=3500000
+    star_state | grep -qx due=0 || exit 12
+' self
+check star-prompt-opened 0 $?
+
 printf 'PASS %s / FAIL %s\n' "$pass" "$fail"
 [ "$fail" = 0 ]

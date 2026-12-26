@@ -505,6 +505,23 @@ dialog[open].closing.dropdown-menu::backdrop { animation-duration: 120ms; }
   margin-top: 6px;
   animation: dialog-rise 360ms cubic-bezier(.2, .8, .2, 1) 60ms both;
 }
+#star-dialog:focus { outline: none; }
+.star-dialog { gap: 10px; text-align: center; }
+.star-emoji { justify-self: center; margin-top: 2px; font-size: 2.5rem; line-height: 1; animation: emoji-bob 2.4s ease-in-out infinite; }
+.star-dialog h2 { margin-bottom: 0; font-size: clamp(1.08rem, 4.8vw, 1.25rem); line-height: 1.35; }
+.star-dialog p { font-size: .9rem; line-height: 1.6; }
+.star-dialog .actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.star-dialog .actions button {
+  width: 100%;
+  padding-inline: .4rem;
+  font-size: clamp(.75rem, 3.3vw, .85rem);
+  white-space: nowrap;
+}
 @keyframes dialog-pop {
   from { opacity: 0; translate: 0 16px; scale: .94; }
   to { opacity: 1; translate: 0 0; scale: 1; }
@@ -519,8 +536,12 @@ dialog[open].closing.dropdown-menu::backdrop { animation-duration: 120ms; }
   from { opacity: 0; translate: 0 8px; }
   to { opacity: 1; translate: 0 0; }
 }
+@keyframes emoji-bob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-3px) rotate(6deg); }
+}
 @media (prefers-reduced-motion: reduce) {
-  dialog[open], dialog[open]::backdrop, dialog[open].closing, dialog[open].closing::backdrop, .dialog-content .actions { animation: none; }
+  dialog[open], dialog[open]::backdrop, dialog[open].closing, dialog[open].closing::backdrop, .dialog-content .actions, .star-emoji { animation: none; }
 }
 
 #rule-dialog[open] {
