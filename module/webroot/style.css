@@ -449,9 +449,40 @@ dialog {
   box-shadow: 0 12px 36px var(--shadow);
 }
 dialog::backdrop { background: var(--overlay); }
+dialog[open] { animation: dialog-pop 320ms cubic-bezier(.2, .8, .2, 1); }
+dialog[open]::backdrop { animation: dialog-fade 240ms ease-out; }
+dialog[open].dropdown-menu { animation-duration: 160ms; }
+dialog[open].closing {
+  pointer-events: none;
+  animation: dialog-out 200ms cubic-bezier(.4, 0, 1, 1) forwards;
+}
+dialog[open].closing::backdrop { animation: dialog-fade-out 200ms ease-in forwards; }
+dialog[open].closing.dropdown-menu { animation-duration: 120ms; }
+dialog[open].closing.dropdown-menu::backdrop { animation-duration: 120ms; }
 .dialog-content h2 { margin-bottom: 6px; }
 .dialog-content p { color: var(--on-surface-variant); }
-.dialog-content .actions { justify-content: flex-end; margin-top: 6px; }
+.dialog-content .actions {
+  justify-content: flex-end;
+  margin-top: 6px;
+  animation: dialog-rise 360ms cubic-bezier(.2, .8, .2, 1) 60ms both;
+}
+@keyframes dialog-pop {
+  from { opacity: 0; translate: 0 16px; scale: .94; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes dialog-out {
+  from { opacity: 1; translate: 0 0; scale: 1; }
+  to { opacity: 0; translate: 0 10px; scale: .97; }
+}
+@keyframes dialog-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialog-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dialog-rise {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], dialog[open]::backdrop, dialog[open].closing, dialog[open].closing::backdrop, .dialog-content .actions { animation: none; }
+}
 
 #rule-dialog[open] {
   position: fixed;

@@ -208,6 +208,64 @@ if (typeof document !== 'undefined') (() => {
     clearTimeout(messageTimer);
     messageTimer = setTimeout(() => { element.hidden = true; }, 4500);
   }
+  const closingDialogs = new WeakMap();
+  function settleDialogClose(dialog, closeNow) {
+    const pending = closingDialogs.get(dialog);
+    if (!pending) {
+      if (closeNow && dialog.open) dialog.close();
+      return;
+    }
+    closingDialogs.delete(dialog);
+    clearTimeout(pending.timer);
+    dialog.removeEventListener('animationend', pending.onEnd);
+    dialog.classList.remove('closing');
+    if (closeNow && dialog.open) dialog.close();
+    pending.resolve();
+  }
+  function openDialog(dialog) {
+    if (closingDialogs.has(dialog)) settleDialogClose(dialog, false);
+    if (!dialog.open) dialog.showModal();
+  }
+  function closeDialog(dialog, returnValue) {
+    if (returnValue !== undefined) dialog.returnValue = returnValue;
+    if (!dialog.open) return Promise.resolve();
+    const active = closingDialogs.get(dialog);
+    if (active) return active.promise;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      dialog.close();
+      return Promise.resolve();
+    }
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    const onEnd = event => {
+      if (event.target === dialog && event.animationName === 'dialog-out') settleDialogClose(dialog, true);
+    };
+    const timer = setTimeout(() => settleDialogClose(dialog, true), 320);
+    closingDialogs.set(dialog, { onEnd, timer, resolve, promise });
+    dialog.addEventListener('animationend', onEnd);
+    dialog.classList.add('closing');
+    return promise;
+  }
+  function bindDialogs() {
+    for (const dialog of document.querySelectorAll('dialog')) {
+      dialog.addEventListener('close', () => {
+        if (closingDialogs.has(dialog)) settleDialogClose(dialog, false);
+        dialog.classList.remove('closing');
+      });
+      dialog.addEventListener('cancel', event => {
+        if (closingDialogs.has(dialog)) { event.preventDefault(); return; }
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        closeDialog(dialog);
+      });
+      dialog.querySelector('form[method="dialog"]')?.addEventListener('submit', event => {
+        event.preventDefault();
+        if (closingDialogs.has(dialog)) return;
+        if (event.submitter?.hasAttribute('value')) dialog.returnValue = event.submitter.value;
+        closeDialog(dialog);
+      });
+    }
+  }
   function rateLabel(value) { return value ? `${value} Hz` : '—'; }
   function appName(value) { return profile?.names.get(value) || packages.get(value) || value; }
   const dropdownMenu = $('dropdown-menu');
@@ -320,7 +378,7 @@ if (typeof document !== 'undefined') (() => {
     activeDropdown = field;
     trigger.setAttribute('aria-expanded', 'true');
     initial.tabIndex = 0;
-    dropdownMenu.showModal();
+    openDialog(dropdownMenu);
     positionDropdown();
     if (activeDropdown) focusDropdownOption(initial);
   }
@@ -330,8 +388,9 @@ if (typeof document !== 'undefined') (() => {
     const { trigger } = activeDropdown;
     activeDropdown = null;
     trigger.setAttribute('aria-expanded', 'false');
-    dropdownMenu.close();
-    if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+    closeDialog(dropdownMenu).then(() => {
+      if (restoreFocus && !activeDropdown && trigger.isConnected) trigger.focus({ preventScroll: true });
+    });
   }
 
   function bindDropdown() {
@@ -831,7 +890,7 @@ if (typeof document !== 'undefined') (() => {
     const dialog = $('confirm-dialog');
     dialog.returnValue = 'cancel';
     const result = new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue), { once:true }));
-    dialog.showModal();
+    openDialog(dialog);
     switch (await result) {
       case 'save': return save();
       case 'discard': discard(); return true;
@@ -900,7 +959,7 @@ if (typeof document !== 'undefined') (() => {
     $('resync').onclick = runResync;
     $('restart').onclick = runRestart;
     $('refresh').onclick = () => { if (!profile) fetchProfile(); refreshStatus(); };
-    $('preferences').onclick = () => $('prefs-dialog').showModal();
+    $('preferences').onclick = () => openDialog($('prefs-dialog'));
     $('add-rule').onclick = () => {
       if (!profile) return;
       appInput.value = '';
@@ -908,17 +967,17 @@ if (typeof document !== 'undefined') (() => {
       options($('app-rate'), profile.global);
       ruleDialog.scrollTop = 0;
       positionRuleDialog();
-      ruleDialog.showModal();
+      openDialog(ruleDialog);
       loadApps();
     };
-    $('cancel-rule').onclick = () => ruleDialog.close();
+    $('cancel-rule').onclick = () => closeDialog(ruleDialog);
     $('rule-form').onsubmit = event => {
       event.preventDefault();
       const pkg = appInput.value.trim();
       if (!packagePattern.test(pkg) || !$('app-rate').value) return;
       profile.rules.set(pkg, $('app-rate').value);
       if (packages.get(pkg)) profile.names.set(pkg, packages.get(pkg));
-      ruleDialog.close();
+      closeDialog(ruleDialog);
       renderRules();
       updateDirty();
     };
@@ -964,6 +1023,7 @@ if (typeof document !== 'undefined') (() => {
       if (typeof manager?.exit === 'function') manager.exit();
       else if (preview) history.go(-2);
     });
+    bindDialogs();
   }
 
   function readShortcuts() {

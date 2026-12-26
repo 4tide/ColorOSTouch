@@ -122,6 +122,7 @@ async function run() {
     assert.equal(await menu.getByRole('option', { selected: true }).textContent(), '125 Hz');
     await page.keyboard.press('End');
     await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#global-rate').inputValue(), '125');
     assert.equal(await globalRate.evaluate(button => document.activeElement === button), true);
     await globalRate.click();
