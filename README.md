@@ -2,8 +2,15 @@
 
 > **语言 / Language**: 简体中文 | [English](README.en.md)
 
-[![Release](https://img.shields.io/github/v/release/FIOIU8/ColorOSTouch?label=release)](https://github.com/FIOIU8/ColorOSTouch/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/FIOIU8/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/FIOIU8/ColorOSTouch/releases/latest)
+[![Module version](https://img.shields.io/badge/module%20version-2.3.1-007ec6?style=flat-square)](https://github.com/FIOIU8/ColorOSTouch/blob/main/module/module.prop)
+[![Platform](https://img.shields.io/badge/platform-ColorOS%2013%2B%20%7C%20Android%2013%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#前置条件)
+[![Code license](https://img.shields.io/github/license/FIOIU8/ColorOSTouch?style=flat-square&label=code%20license)](LICENSE)
+[![Release workflow](https://img.shields.io/github/actions/workflow/status/FIOIU8/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/FIOIU8/ColorOSTouch/actions/workflows/release.yml)
+[![Stars](https://img.shields.io/github/stars/FIOIU8/ColorOSTouch?style=flat-square&label=stars&logo=github)](https://github.com/FIOIU8/ColorOSTouch/stargazers)
+[![Forks](https://img.shields.io/github/forks/FIOIU8/ColorOSTouch?style=flat-square&label=forks&logo=github)](https://github.com/FIOIU8/ColorOSTouch/forks)
+[![Issues](https://img.shields.io/github/issues/FIOIU8/ColorOSTouch?style=flat-square&label=issues&logo=github)](https://github.com/FIOIU8/ColorOSTouch/issues)
+[![Last commit](https://img.shields.io/github/last-commit/FIOIU8/ColorOSTouch?style=flat-square&label=last%20commit&logo=github)](https://github.com/FIOIU8/ColorOSTouch/commits/main)
 
 按前台应用自动切换 ColorOS 触控采样率档位的 KernelSU / Magisk 模块。模块默认关闭，安装后可在支持 WebUI 的模块管理器中启用。
 
