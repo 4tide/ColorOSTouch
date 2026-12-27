@@ -341,6 +341,19 @@ run_prefix '
 check keyguard-preserves-only-unlocked-confirmation 0 $?
 
 run_prefix '
+    screen=asleep error= global_rate=240 target=125 applied=125 sleep_retry=2
+    screen_snapshot() { return 1; }
+    apply_target() { applied=$target; }
+    sync_screen force
+    [ "$screen:$error:$applied" = asleep:power_unknown:240 ] || exit 1
+    apply_target() { error=apply_failed; applied=; return 1; }
+    sync_screen
+    [ "$sleep_retry:$error" = 4:apply_failed ] || exit 2
+    [ "$next_power" -le "$((SECONDS + 2))" ]
+'
+check asleep-reload-and-retry 0 $?
+
+run_prefix '
     stamp_le 1801738780 1671 1801738780 1672 || exit 1
     ! stamp_le 1801738780 1673 1801738780 1672 || exit 2
     stamp_le 1801738780 1999 1801738781 1000

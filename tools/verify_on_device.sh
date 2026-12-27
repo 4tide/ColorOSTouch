@@ -117,8 +117,33 @@ if [ "${TOUCH_TEST_REGRESSIONS:-0}" = 1 ]; then
     inject() {
         printf 'L%s.%s.1 @%s\n' "$worker" "$worker_start" "$1" > "runtime/$session/inbox"
     }
+    sed 's/^global_sample_rate=125$/global_sample_rate=240/' before > updated
     ctl enable
     current_worker
+    # Start on a different command so the sleep transition actually calls HAL.
+    printf 'com.tencent.tmgp.sgame\n' > foreground
+    ctl resync
+    expect rate=360
+    : > fail-touch
+    printf 'Asleep\n' > power
+    inject screen:asleep
+    expect error=apply_failed
+    rm -f fail-touch
+    expect ready=1
+    expect screen=asleep
+    tap 'Failed sleep restoration retries without another event'
+    : > fail-power
+    ctl save "$(base64 updated | tr -d '\n')"
+    expect target=240
+    expect rate=240
+    verify_value 'sleep with failed power query' '-c wo 0 26 1' "$(tail -n 1 touch_calls)"
+    sed 's/^240=touchHidlTest -c wo 0 26 1$/240=touchHidlTest -c wo 0 182 240/' updated > remapped
+    ctl save "$(base64 remapped | tr -d '\n')"
+    verify_value 'same rate, different command' '-c wo 0 182 240' "$(tail -n 1 touch_calls)"
+    rm -f fail-power
+    printf 'app.lawnchair\n' > foreground
+    printf 'Awake\n' > power
+    ctl save "$(base64 before | tr -d '\n')"
     expect screen=awake
     inject app:com.tencent.tmgp.sgame
     sleep .21

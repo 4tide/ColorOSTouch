@@ -466,16 +466,32 @@ set_screen() {
 }
 
 sync_screen() {
-    local power
+    local power hint=${2:-} delay=60
     if power=$(screen_snapshot); then
         [ "$error" != power_unknown ] || error=
         set_screen "$power" "${1:-}"
-        next_power=$((SECONDS + 60))
+        if [ -n "$hint" ]; then
+            if [ "$hint" = "$power" ]; then
+                case "$power" in awake) seen_awake=1 ;; asleep) seen_asleep=1 ;; esac
+            else
+                delay=2
+            fi
+        fi
     else
-        if [ "$screen" != asleep ]; then set_screen unknown; fi
+        # While asleep a reload may have changed the global rate or its command.
+        # Recompute it before acknowledging the request, even if power is unknown.
+        if [ "$screen" = asleep ]; then set_screen asleep; else set_screen unknown; fi
         if [ "$error" != apply_failed ]; then error=power_unknown; fi
-        next_power=$((SECONDS + 15))
+        delay=15
     fi
+    if [ "$screen:$error" = asleep:apply_failed ]; then
+        # Retry a failed restoration even if no more screen events arrive.
+        [ "$sleep_retry" -ge "$delay" ] || delay=$sleep_retry
+        if [ "$sleep_retry" -lt 32 ]; then sleep_retry=$((sleep_retry * 2)); else sleep_retry=60; fi
+    else
+        sleep_retry=2
+    fi
+    next_power=$((SECONDS + delay))
 }
 
 finish_worker() {
@@ -629,7 +645,7 @@ worker_main() {
     local worker_start last_signature= last_description= listener_pid= listener_start= listener_generation=0 listening=0 stream_ready=0
     local backend preferred record wait_for deadline next_probe next_power next_focus next_retry
     local reader_announced listener_started control result request pending_request= rust_ever_ready=0
-    local seen_awake seen_asleep retry_delay=1 stopping=0 rust_failures=0 screen_hint confirmed native_error=
+    local seen_awake seen_asleep retry_delay=1 stopping=0 rust_failures=0 screen_hint native_error= sleep_retry=2
     local confirm_pending=0 last_confirm_cs=0 confirm_start_cs=0 confirm_gap_cs previous_foreground=
     local confirm_after_app supervisor_state=alive next_supervisor=0 next_handoff=0 handoff=0 tick=0
     local fallback=0 rust_retry_at=0 rust_down_since=0
@@ -843,20 +859,7 @@ worker_main() {
                 case "$screen_hint:$screen:$seen_awake:$seen_asleep" in
                     awake:awake:1:*|asleep:asleep:*:1) continue ;;
                 esac
-                if confirmed=$(screen_snapshot); then
-                    if [ "$screen_hint" = "$confirmed" ]; then
-                        case "$confirmed" in awake) seen_awake=1 ;; asleep) seen_asleep=1 ;; esac
-                    fi
-                    [ "$error" != power_unknown ] || error=
-                    set_screen "$confirmed"
-                    if [ "$screen_hint" != "$confirmed" ]; then next_power=$((SECONDS + 2))
-
-                    else next_power=$((SECONDS + 60)); fi
-                else
-                    if [ "$screen" != asleep ]; then set_screen unknown; fi
-                    next_power=$((SECONDS + 15))
-                    if [ "$error" != apply_failed ]; then error=power_unknown; fi
-                fi
+                sync_screen '' "$screen_hint"
                 ;;
             @keyguard)
                 if [ "$screen" = awake ]; then sync_foreground keyguard; fi
