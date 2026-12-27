@@ -192,25 +192,31 @@ start_service() {
     fi
 }
 
+# A supervisor may retire its session between the existence check and the read.
+# A missing optional record should not turn a valid status into a control error.
+status_record() {
+    [ ! -f "$1" ] || cat "$1" 2>/dev/null || [ ! -f "$1" ]
+}
+
 show_status() {
     local is_enabled=0 key value pid start state worker_state preferred
     enabled && is_enabled=1
     printf 'enabled=%s\nexperimental=%s\n' "$is_enabled" "$(rust_capability)"
     if [ "$is_enabled" = 0 ]; then
         printf 'state=disabled\n'
-        if read_owner; then printf 'stopping=1\n'; elif [ -f "$RUN/stop.status" ]; then cat "$RUN/stop.status"; fi
+        if read_owner; then printf 'stopping=1\n'; else status_record "$RUN/stop.status"; fi
         return 0
     fi
     preferred=$(config_backend)
     printf 'preferred_backend=%s\n' "$preferred"
     if ! read_owner; then
         printf 'state=stopped\n'
-        [ ! -f "$RUN/boot.error" ] || cat "$RUN/boot.error"
+        status_record "$RUN/boot.error"
         return 0
     fi
     pid= start= worker_state=
     if [ -f "$SESSION/status" ]; then
-        state=$(cat "$SESSION/status")
+        state=$(status_record "$SESSION/status")
         while IFS='=' read -r key value; do
             case "$key" in pid) pid=$value ;; start) start=$value ;; state) worker_state=$value ;; esac
         done <<EOF
@@ -221,7 +227,7 @@ EOF
         printf '%s\n' "$state"
     else
         printf 'state=starting\n'
-        [ ! -f "$SESSION/supervisor.error" ] || cat "$SESSION/supervisor.error"
+        status_record "$SESSION/supervisor.error"
     fi
 }
 
