@@ -37,7 +37,7 @@
 | Shell | 全部设备 | 通过 `logcat` 读取事件，不运行 native 代码。 |
 | Rust | `arm64-v8a` | 由 native 监听器读取和合并事件，CPU 更低；不可用时自动降级 Shell。 |
 
-在 WebUI 右上角的「界面设置 → 监听后端」选择 **Rust 优先** 或 **Shell 优先**。切换后会立即保存并让服务重新加载配置，无需重装或手动重启；升级时保留原选择，新安装默认 Shell 优先。
+在 WebUI 右上角的「界面设置 → 监听后端」选择 **Rust 优先** 或 **Shell 优先**。切换后会立即保存后端选择并让服务重新加载配置。规则页的草稿仍需单独保存。升级时保留原选择，新安装默认 Shell 优先。若原先选择 Rust 而当前设备无法运行它，仍可切回 Shell。
 
 Rust 优先时，若文件或 ABI 检查失败、冷启动连续失败 3 次，或曾就绪的监听器连续失败至少 3 次且距首个故障已有 60 秒，会临时降级为 Shell 监听：诊断页显示横幅，点「重新检测」可重试 Rust，30 分钟后也会自动再试。降级不跨重启保留。
 
@@ -126,7 +126,18 @@ npm i playwright
 node tools/test_webui.js
 ```
 
-在 Android 模拟器中运行 `tools/verify_on_device.sh` 时，把脚本、`tools/event_fixtures.tsv` 和仓库 `module/` 目录的内容分别推到新建的 `/data/local/tmp/coloros-verify.*` 目录与该目录下的 `module/`。脚本根据 `module/bin/touch-listener` 是否存在写入 `module/edition.conf` 与默认后端，测试两种监听；发布 ZIP 仍只接受 arm64 Android ELF。`tools/measure_listener.sh` 用同一套隔离环境输出 Shell/Rust 的相对 CPU、唤醒和调用次数，模拟器数据只用于判断方向。
+在 Android 模拟器中运行 `tools/verify_on_device.sh` 时，把脚本、`tools/event_fixtures.tsv` 和仓库 `module/` 目录的内容分别推到新建的 `/data/local/tmp/coloros-verify.*` 目录与该目录下的 `module/`。脚本根据 `module/bin/touch-listener` 是否存在写入 `module/edition.conf` 与默认后端，测试两种监听；发布 ZIP 仍只接受 arm64 Android ELF。在各自新建的目录中，先运行默认流程，再单独运行以下故障回归。以普通 shell 用户运行，使用脚本提供的模拟系统查询、事件源和触控命令。
+
+```sh
+# 每条命令均在单独准备的 coloros-verify.* 目录内运行
+TOUCH_TEST_REGRESSIONS=1 /system/bin/sh verify_on_device.sh
+# 仅在放入测试监听器的副本中运行，本项会覆盖该副本的二进制
+TOUCH_TEST_RUST_FAIL=1 /system/bin/sh verify_on_device.sh
+```
+
+第一组覆盖旧恢复标记、漏收重载、监听启动失败、焦点时序、多屏和锁屏状态。第二组验证 Rust 降级后重载规则和 Shell 重试间隔。
+
+`tools/measure_listener.sh` 统计 supervisor、worker、监听器及 logcat 的 CPU 时间片和上下文切换次数。采样期间若进程身份发生变化，该轮终止。短命子进程不计入这两项，系统唤醒次数需另用 Perfetto 验证。
 
 ```sh
 # 设备端隔离度量（Rust 测试二进制需先放入 module/bin/）

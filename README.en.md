@@ -37,7 +37,7 @@ A KernelSU / Magisk module that switches ColorOS touch sampling rate presets bas
 | Shell | All devices | Reads events through `logcat`; runs no native code. |
 | Rust | `arm64-v8a` | A native listener reads and merges events with lower CPU; falls back to Shell when unavailable. |
 
-Choose **Prefer Rust** or **Prefer Shell** in WebUI → Preferences (top-right) → Listener backend. The choice is saved immediately and reloads the service configuration; no reinstall or manual restart is needed, it survives upgrades, and new installs default to Shell.
+Choose **Prefer Rust** or **Prefer Shell** in WebUI → Preferences (top-right) → Listener backend. The service reloads the listener preference immediately. Unsaved rule edits remain in the editor. Upgrades preserve the preference, and new installs default to Shell. If a saved Rust preference is no longer supported, you can still select Shell.
 
 With Rust preferred, the listener temporarily falls back to Shell if file/ABI checks fail, after three failed cold-start attempts, or after three failures and at least 60 seconds since the first failure of a previously ready listener: the diagnostics page shows a banner, “Detect again” retries Rust, and it is retried automatically after 30 minutes. The fallback does not survive a reboot.
 
@@ -126,7 +126,18 @@ npm i playwright
 node tools/test_webui.js
 ```
 
-To run `tools/verify_on_device.sh` on an Android emulator, push the script, `tools/event_fixtures.tsv`, and the contents of the repository's `module/` directory into a fresh `/data/local/tmp/coloros-verify.*` directory and its `module/` subdirectory. The script writes `module/edition.conf` and the default backend depending on whether `module/bin/touch-listener` exists, and tests both listeners; release ZIPs still accept only arm64 Android ELF. `tools/measure_listener.sh` uses the same isolated environment to report relative CPU, wakeups, and call counts for Shell and Rust; emulator numbers are only used to judge direction.
+To run `tools/verify_on_device.sh` on an Android emulator, push the script, `tools/event_fixtures.tsv`, and the contents of the repository's `module/` directory into a fresh `/data/local/tmp/coloros-verify.*` directory and its `module/` subdirectory. The script writes `module/edition.conf` and the default backend depending on whether `module/bin/touch-listener` exists, and tests both listeners; release ZIPs still accept only arm64 Android ELF. Run the default suite and each fault test in separate, freshly prepared directories as the shell user. The harness supplies mock system queries, event input and touch commands.
+
+```sh
+# Run each line in its own coloros-verify.* directory.
+TOUCH_TEST_REGRESSIONS=1 /system/bin/sh verify_on_device.sh
+# Use a disposable copy with a test listener. This case replaces the test binary.
+TOUCH_TEST_RUST_FAIL=1 /system/bin/sh verify_on_device.sh
+```
+
+The first suite covers stale restoration records, missed reloads, startup failures, focus timing, multiple displays and lock state. The second checks rule reloads and Shell retry delays after Rust fallback.
+
+`tools/measure_listener.sh` reports CPU ticks and context switches for the supervisor, worker, listener and logcat. It aborts the run if their identities change during sampling. Short-lived children are excluded from these counters. Measure scheduler wakeups separately with Perfetto.
 
 ```sh
 # On-device isolated measurement (put the Rust test binary in module/bin/ first)
