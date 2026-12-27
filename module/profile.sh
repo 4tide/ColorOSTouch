@@ -91,13 +91,38 @@ ensure_profile() (
     return 0
 )
 
+# WebUI edits carry the revision read with the profile. CLI saves without a
+# revision retain their existing behaviour. Compare and replace under one lock.
+profile_revision() {
+    local digest
+    digest=$(sha256sum < "$1") || return 1
+    printf '%s\n' "${digest%% *}"
+}
+
+print_profile() {
+    local revision
+    revision=$(profile_revision "$CONFIG") || return 1
+    printf 'revision=%s\n' "$revision"
+    cat "$CONFIG"
+}
+
 save_profile() (
     local temp
     [ -n "$1" ] && [ "${#1}" -le 60000 ] || return 1
     lock_profile || return 1
+    if [ -n "${2:-}" ] && [ "$2" != "$(profile_revision "$CONFIG")" ]; then
+        return 2
+    fi
     temp=$(mktemp "$MODDIR/.profile.XXXXXX") || return 1
     trap 'rm -f "$temp"' EXIT
-    printf '%s' "$1" | base64 -d > "$temp" && validate_profile "$temp" && mv -f "$temp" "$CONFIG"
+    if [ "${3:-}" = backend ]; then
+        case "$1" in shell|rust) ;; *) return 1 ;; esac
+        sed "2s/^backend=.*/backend=$1/" "$CONFIG" > "$temp" || return 1
+    else
+        printf '%s' "$1" | base64 -d > "$temp" || return 1
+    fi
+    validate_profile "$temp" && mv -f "$temp" "$CONFIG" || return 1
+    if [ -n "${2:-}" ] || [ "${3:-}" = backend ]; then print_profile || return 1; fi
 )
 
 load_profile() {

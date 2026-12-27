@@ -530,7 +530,8 @@ case "${1:-}" in
     config)
         lock_control
         ensure_profile || fail config_invalid
-        cat "$CONFIG"
+        if [ "${2:-}" = versioned ]; then print_profile || fail config_invalid
+        else cat "$CONFIG"; fi
         ;;
     status) show_status ;;
     star)
@@ -643,9 +644,10 @@ case "${1:-}" in
         printf 'sessions=%s\n' "$(set +f; ls -d "$RUN"/session.* 2>/dev/null | wc -l)"
         if validate_profile "$CONFIG" >/dev/null 2>&1; then printf 'config=valid\n'; else printf 'config=invalid\n'; fi
         ;;
-    save)
+    save|backend)
         lock_control
-        save_profile "${2:-}" || fail config_invalid
+        save_profile "${2:-}" "${3:-}" "$1"
+        case $? in 0) ;; 2) fail config_changed ;; *) fail config_invalid ;; esac
         if enabled; then
             if read_owner; then
                 request_control reload || fail saved_not_applied

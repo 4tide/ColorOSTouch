@@ -116,8 +116,9 @@ if (typeof document !== 'undefined') (() => {
   const projectUrl = 'https://github.com/4tide/ColorOSTouch';
   // Control operations can wait on worker cleanup; keep the UI timeout above
   // the server-side worst case instead of reporting a false failure.
-  const execTimeout = { restart: 40000, enable: 40000, disable: 65000, save: 40000, resync: 40000 };
+  const execTimeout = { restart: 40000, enable: 40000, disable: 65000, save: 40000, backend: 40000, resync: 40000 };
   const zh = {
+    config_changed:'其他窗口已更新配置。草稿已保留，撤销后将载入最新配置。', reloaded:'已载入其他窗口的修改，请重新选择档位。',
     overview:'概览', rules:'规则', diagnostics:'诊断', preferences:'界面设置', theme:'主题', language:'语言', system:'系统', light:'浅色', dark:'深色', done:'完成', nav:'主导航',
     applied:'最近成功下发', enable:'启用触控优化', target:'目标档', global:'全局档', foreground:'前台应用', search:'搜索应用或包名', addRule:'新增规则', advanced:'高级设置',
     mappings:'触控命令映射', fallback:'为指定应用加强校准', watchlist:'应用包名（每行一个）', interval:'校准间隔（秒）', backend:'监听后端', shortcuts:'概览快捷操作',
@@ -134,6 +135,7 @@ if (typeof document !== 'undefined') (() => {
     starTitle:'ColorOS Touch 陪了你两天啦', starPrompt:'✨ 这是一个用爱发电的开源小项目。如果这 48 小时里它没给你添乱，甚至让手机顺手了一点，欢迎去 GitHub 点颗 Star 鼓励一下作者。', starLater:'以后再说', starGo:'去 GitHub 点 Star', starClose:'关闭',
   };
   const en = {
+    config_changed:'Settings changed elsewhere. Your draft is intact. Discard it to load the latest settings.', reloaded:'Loaded changes from another window. Select the preset again.',
     overview:'Overview', rules:'Rules', diagnostics:'Diagnostics', preferences:'Preferences', theme:'Theme', language:'Language', system:'System', light:'Light', dark:'Dark', done:'Done', nav:'Main navigation',
     applied:'Last applied', enable:'Enable touch optimization', target:'Target', global:'Global', foreground:'Foreground app', search:'Search apps or packages', addRule:'Add rule', advanced:'Advanced',
     mappings:'Touch command mappings', fallback:'Recheck selected apps more often', watchlist:'Package names, one per line', interval:'Recheck interval (seconds)', backend:'Listener backend', shortcuts:'Overview actions',
@@ -159,7 +161,8 @@ if (typeof document !== 'undefined') (() => {
   const themeMedia = matchMedia('(prefers-color-scheme: dark)');
   let locale = zh;
   const t = key => locale[key] ?? key;
-  let profile, original, shortcuts, page = 'overview', timer, messageTimer;
+  let profile, original, revision, shortcuts, page = 'overview', timer, messageTimer;
+  let conflict = false;
   let busy = false, statusJob, appJob, requestId = 0, rawLog = '';
   let status = { state: 'loading' };
   const packages = new Map();
@@ -167,21 +170,25 @@ if (typeof document !== 'undefined') (() => {
   const sampleProfile = 'schema=1\nbackend=shell\n[rules]\nglobal_sample_rate=125\ncom.tencent.tmgp.sgame=360\ncom.netease.party=240\n[rates]\n125=touchHidlTest -c wo 0 26 0\n240=touchHidlTest -c wo 0 26 1\n360=touchHidlTest -c wo 0 26 12c\n[monitor]\nfallback_enabled=0\npoll_interval=3\n[names]\ncom.tencent.tmgp.sgame=王者荣耀\ncom.netease.party=蛋仔派对\n';
   const sampleStatus = { enabled:'1', experimental:'1', state:'running', screen:'awake', foreground_package:'com.tencent.tmgp.sgame', rate:'360', target:'360', global:'125', backend:'shell', fallback:'0', supervisor:'alive', mode:'events' };
   let previewProfile = sampleProfile;
-  function exec(op, payload) {
+  function exec(op, payload, expected) {
     if (preview) {
       if (op === 'config') return Promise.resolve(previewProfile);
       if (op === 'status') return Promise.resolve(Object.entries(sampleStatus).map(pair => pair.join('=')).join('\n'));
       if (op === 'enable' || op === 'disable') Object.assign(sampleStatus, { enabled: op === 'enable' ? '1' : '0', state: op === 'enable' ? 'running' : 'disabled' });
       if (op === 'restart') Object.assign(sampleStatus, { state: 'running' });
-      if (op === 'save') {
-        previewProfile = new TextDecoder().decode(Uint8Array.from(atob(payload), char => char.charCodeAt(0)));
+      if (op === 'save' || op === 'backend') {
+        previewProfile = op === 'backend'
+          ? previewProfile.replace(/^backend=.*/m, 'backend=' + payload)
+          : new TextDecoder().decode(Uint8Array.from(atob(payload), char => char.charCodeAt(0)));
         sampleStatus.global = parseProfile(previewProfile).global;
+        sampleStatus.backend = parseProfile(previewProfile).backend;
+        return Promise.resolve(previewProfile);
       }
       if (op === 'apps') return Promise.resolve('package:com.tencent.tmgp.sgame\npackage:com.netease.party\npackage:com.example.app');
       if (op === 'logs') return Promise.resolve('2026-11-21 14:32:09  rate=360 foreground=com.tencent.tmgp.sgame');
       return Promise.resolve('');
     }
-    const command = `/system/bin/sh '${path}' ${op}${payload ? ` '${payload}'` : ''}`;
+    const command = `/system/bin/sh '${path}' ${op}${payload ? ` '${payload}'` : ''}${expected ? ` '${expected}'` : ''}`;
     return new Promise((resolve, reject) => {
       let timeout;
       const callback = `__colorosTouch${++requestId}`;
@@ -190,7 +197,11 @@ if (typeof document !== 'undefined') (() => {
         delete window[callback];
         if (error) reject(error); else resolve(result || '');
       };
-      window[callback] = (code, stdout, stderr) => finish(Number(code) === 0 ? null : new Error((stderr || '').trim() || 'failed'), stdout);
+      window[callback] = (code, stdout, stderr) => {
+        const error = Number(code) === 0 ? null : new Error((stderr || '').trim() || 'failed');
+        if (error) error.output = stdout;
+        finish(error, stdout);
+      };
       timeout = setTimeout(() => finish(new Error('failed')), execTimeout[op] || 12000);
       try {
         if (window.ksu) window.ksu.exec(command, '{}', callback);
@@ -591,7 +602,14 @@ if (typeof document !== 'undefined') (() => {
           if (!profile || busy || !(await allowLeave())) return;
           const previous = profile.global;
           profile.global = rate;
-          if (!(await save())) profile.global = previous;
+          if (!(await save())) {
+            profile.global = previous;
+            if (conflict) {
+              setBusy(true);
+              try { if (await fetchProfile()) notify('reloaded'); }
+              finally { setBusy(false); }
+            }
+          }
           renderProfile();
           return;
         }
@@ -622,14 +640,24 @@ if (typeof document !== 'undefined') (() => {
     }));
     if (activeDropdown && !activeDropdown.trigger.isConnected) closeDropdown(false);
   }
+  function readSnapshot(text) {
+    if (preview) return parseProfile(text);
+    const header = /^revision=([a-f0-9]{64})\r?\n/.exec(text);
+    if (!header) throw new Error('readOnly');
+    const saved = parseProfile(text.slice(header[0].length));
+    revision = header[1];
+    conflict = false;
+    return saved;
+  }
   async function fetchProfile() {
     try {
-      profile = parseProfile(await exec('config'));
+      profile = readSnapshot(await exec('config', 'versioned'));
       original = serializeProfile(profile);
       renderProfile();
       renderStatus();
       loadNames([...profile.rules.keys()]);
-    } catch { notify('readOnly', true); }
+      return true;
+    } catch { notify('readOnly', true); return false; }
   }
   async function loadNames(ids) {
     if (!window.ksu?.getPackagesInfo || !ids.length) return;
@@ -867,22 +895,35 @@ if (typeof document !== 'undefined') (() => {
     if (busy || !profile) return false;
     setBusy(true);
     try {
-      // Switching listeners is immediate, but must leave the rules draft untouched.
+      // A clean editor can adopt concurrent changes. A draft must keep its
+      // original revision until the service accepts the edit under the lock.
       const snapshot = backendOnly
         ? serializeProfile({ ...parseProfile(original), backend: profile.backend })
         : serializeProfile(profile);
+      const keepDraft = backendOnly && serializeProfile(profile) !== snapshot;
       const shortcutsSnapshot = JSON.stringify(shortcuts);
-      const payload = encode(snapshot);
+      const payload = backendOnly ? profile.backend : encode(snapshot);
       if (payload.length > 60000) throw new Error('config_invalid');
       let warning;
       if (snapshot !== original) {
-        try { await exec('save', payload); }
-        catch (error) {
+        let response;
+        try {
+          response = await exec(backendOnly ? 'backend' : 'save', payload,
+            backendOnly && !keepDraft ? undefined : revision);
+        } catch (error) {
           if (error.message !== 'saved_not_applied') throw error;
           warning = error.message;
+          response = error.output;
+        }
+        const saved = readSnapshot(response);
+        if (backendOnly && !keepDraft) {
+          profile = saved;
+          original = serializeProfile(saved);
+          renderProfile();
+        } else {
+          original = snapshot;
         }
       }
-      original = snapshot;
       if (!backendOnly && shortcutsSnapshot !== originalShortcuts) {
         if (!writePref('touch-ui-shortcuts-v2', shortcutsSnapshot)) {
           await refreshStatus(true);
@@ -896,15 +937,21 @@ if (typeof document !== 'undefined') (() => {
       notify(warning || 'saved', Boolean(warning));
       return true;
     } catch (error) {
+      if (error.message === 'config_changed') conflict = true;
       notify(error.message || 'failed', true);
       return false;
     } finally { setBusy(false); }
   }
-  function discard() {
-    if (busy || !original) return;
-    profile = parseProfile(original);
+  async function discard() {
+    if (busy || !original) return false;
+    if (conflict) {
+      setBusy(true);
+      try { if (!(await fetchProfile())) return false; }
+      finally { setBusy(false); }
+    } else profile = parseProfile(original);
     shortcuts = JSON.parse(originalShortcuts);
     renderProfile();
+    return true;
   }
   async function allowLeave() {
     if (!dirty()) return true;
@@ -915,7 +962,7 @@ if (typeof document !== 'undefined') (() => {
     openDialog(dialog);
     switch (await result) {
       case 'save': return save();
-      case 'discard': discard(); return true;
+      case 'discard': return discard();
       default: return false;
     }
   }
@@ -1035,7 +1082,7 @@ if (typeof document !== 'undefined') (() => {
       if (!(await save(true))) {
         profile.backend = previous;
         $('backend').value = previous;
-        syncDropdown($('backend'));
+        renderStatus();
         updateDirty();
       }
     });

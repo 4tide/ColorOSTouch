@@ -117,7 +117,21 @@ if [ "${TOUCH_TEST_REGRESSIONS:-0}" = 1 ]; then
     inject() {
         printf 'L%s.%s.1 @%s\n' "$worker" "$worker_start" "$1" > "runtime/$session/inbox"
     }
+    # Two editors, including a stale full save after a backend-only change.
+    old_rev=$(ctl config versioned | sed -n '1s/^revision=//p')
+    [ "${#old_rev}" = 64 ] || fail missing_revision
     sed 's/^global_sample_rate=125$/global_sample_rate=240/' before > updated
+    ctl save "$(base64 updated | tr -d '\n')" "$old_rev" > saved
+    grep -qx global_sample_rate=240 saved || fail versioned_save
+    ctl backend rust > switched
+    grep -qx backend=rust switched && grep -qx global_sample_rate=240 switched || fail backend_overwrite
+    if ctl save "$(base64 before | tr -d '\n')" "$old_rev" 2> stale; then fail stale_save; fi
+    grep -qx config_changed stale || fail stale_reason
+    if ctl backend shell "$old_rev" 2> stale; then fail stale_draft; fi
+    ctl config versioned | cmp - switched || fail stale_overwrite
+    ctl save "$(base64 before | tr -d '\n')"
+    tap 'Backend-only update and concurrent draft conflict'
+
     ctl enable
     current_worker
     # Start on a different command so the sleep transition actually calls HAL.

@@ -64,7 +64,7 @@ async function run() {
         const [, op, payload] = command.match(/service\.sh' (\w+)(?: '([^']+)')?/);
         window.calls.push(op);
         let output = '';
-        if (op === 'config') output = storedProfile;
+        if (op === 'config') output = 'revision=' + 'a'.repeat(64) + '\n' + storedProfile;
         if (op === 'status') output = status;
         if (op === 'apps' && window.failAppList) {
           originalSetTimeout(() => {
@@ -77,8 +77,9 @@ async function run() {
         if (op === 'logs') output = 'rate=360 foreground=com.example.game';
         if (op === 'save') {
           storedProfile = new TextDecoder().decode(Uint8Array.from(atob(payload), char => char.charCodeAt(0)));
+          output = 'revision=' + 'b'.repeat(64) + '\n' + storedProfile;
           if (window.failApply) {
-            originalSetTimeout(() => window[callback](1, '', 'saved_not_applied'), 10);
+            originalSetTimeout(() => window[callback](1, output, 'saved_not_applied'), 10);
             return;
           }
         }
@@ -268,17 +269,33 @@ async function run() {
     // An immediate backend switch must not commit unrelated draft settings.
     const cases = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 760 } });
     await cases.addInitScript(({ profile, status }) => {
+      localStorage.setItem('touch-ui-shortcuts-v2', JSON.stringify([
+        { action: 'calcRule' }, { action: 'setGlobal', rate: '360' }, { action: 'diagnostics' },
+      ]));
       window.stored = profile;
+      window.rev = 'a'.repeat(64);
       window.savedProfiles = [];
       window.ksu = { exec(command, options, callback) {
-        const [, op, payload] = command.match(/service\.sh' (\w+)(?: '([^']+)')?/);
+        const [, op, payload, expected] = command.match(/service\.sh' (\w+)(?: '([^']+)')?(?: '([^']+)')?/);
         let output = '';
-        if (op === 'config') output = window.stored;
+        if (op === 'config') output = 'revision=' + window.rev + '\n' + window.stored;
         if (op === 'status') output = window.noRust ? status.replace('experimental=1', 'experimental=0') : status;
-        if (op === 'save') {
-          window.stored = new TextDecoder().decode(Uint8Array.from(atob(payload), ch => ch.charCodeAt(0)));
+        if (op === 'save' || op === 'backend') {
+          if (window.busyOnce) {
+            window.busyOnce = false;
+            setTimeout(() => window[callback](1, '', 'control_busy'), 5);
+            return;
+          }
+          if ((op === 'save' || expected) && expected !== window.rev) {
+            setTimeout(() => window[callback](1, '', 'config_changed'), 5);
+            return;
+          }
+          window.stored = op === 'backend' ? window.stored.replace(/^backend=.*/m, 'backend=' + payload)
+            : new TextDecoder().decode(Uint8Array.from(atob(payload), ch => ch.charCodeAt(0)));
+          window.rev = window.rev === 'a'.repeat(64) ? 'b'.repeat(64) : 'a'.repeat(64);
+          output = 'revision=' + window.rev + '\n' + window.stored;
           window.savedProfiles.push(window.stored);
-          if (window.holdSave) { window.finishSave = () => window[callback](0, '', ''); return; }
+          if (window.holdSave) { window.finishSave = () => window[callback](0, output, ''); return; }
         }
         setTimeout(() => window[callback](0, output, ''), 5);
       } };
@@ -310,10 +327,49 @@ async function run() {
     await cases.locator('nav [data-page="diagnostics"]').click();
     await cases.waitForFunction(() => document.querySelector('#backend option[value="rust"]').disabled);
     await cases.locator('#preferences').click();
+    await cases.evaluate(() => { window.busyOnce = true; });
+    await choose('#backend', 'Shell 优先');
+    await cases.waitForFunction(() => document.querySelector('#backend').value === 'rust' && !document.querySelector('#backend-trigger').disabled);
     await choose('#backend', 'Shell 优先');
     await cases.locator('#prefs-dialog button[value="done"]').click();
     await cases.locator('#prefs-dialog').waitFor({ state: 'hidden' });
     assert.match(await cases.evaluate(() => window.stored), /backend=shell/);
+    await cases.evaluate(() => {
+      window.noRust = false;
+      window.stored = window.stored.replace('global_sample_rate=360', 'global_sample_rate=125').replace('com.example.game=360','com.example.game=125');
+      window.rev = 'c'.repeat(64);
+    });
+    await cases.locator('#refresh').click();
+    await cases.waitForFunction(() => !document.querySelector('#backend').disabled);
+    await cases.locator('#preferences').click();
+    await choose('#backend', 'Rust 优先');
+    await cases.locator('#prefs-dialog button[value="done"]').click();
+    await cases.locator('#prefs-dialog').waitFor({ state: 'hidden' });
+    assert.match(await cases.evaluate(() => window.stored), /global_sample_rate=125\ncom.example.game=125/);
+    assert.equal(await cases.locator('#global-rate').inputValue(), '125');
+    await cases.locator('nav [data-page="rules"]').click();
+    await choose('#global-rate', '360 Hz');
+    await cases.evaluate(() => {
+      window.rev = 'd'.repeat(64);
+      window.stored = window.stored.replace('com.example.game=125', 'com.example.game=360');
+    });
+    await cases.locator('#save').click();
+    await cases.locator('#message').filter({ hasText: /其他窗口已更新配置/ }).waitFor();
+    assert.equal(await cases.locator('#global-rate').inputValue(), '360');
+    assert.match(await cases.evaluate(() => window.stored), /global_sample_rate=125\ncom.example.game=360/);
+    await cases.locator('#discard').click();
+    await cases.locator('#save-bar').waitFor({ state: 'hidden' });
+    assert.equal(await cases.locator('#global-rate').inputValue(), '125');
+    assert.equal(await cases.locator('#rule-list select').inputValue(), '360');
+    await cases.locator('nav [data-page="overview"]').click();
+    await cases.evaluate(() => {
+      window.rev = 'e'.repeat(64);
+      window.stored = window.stored.replace('com.example.game=360', 'com.example.game=125');
+    });
+    await cases.locator('#shortcuts').getByRole('button', { name: /360 Hz/ }).click();
+    await cases.locator('#message').filter({ hasText: /已载入其他窗口/ }).waitFor();
+    assert.equal(await cases.locator('#rule-list select').inputValue(), '125');
+    assert.match(await cases.evaluate(() => window.stored), /global_sample_rate=125\ncom.example.game=125/);
     await cases.locator('nav [data-page="rules"]').click();
     await cases.locator('#advanced summary').click();
     await choose('#shortcut-action-0', '切换全局档');
