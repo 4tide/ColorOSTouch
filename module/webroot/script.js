@@ -131,7 +131,7 @@ if (typeof document !== 'undefined') (() => {
     restart:'重试启动', resyncSent:'已请求重新检测', restore_failed:'停用时未能恢复全局档', compatibility:'兼容档', readOnly:'读取配置失败，请刷新重试', saved_not_applied:'配置已保存，但服务未确认应用，请重新启用或重启服务', resync_failed:'服务未能确认重新检测', lock_unavailable:'未找到可用的 flock，模块无法安全运行', keyguard_unknown:'无法确认锁屏状态，已使用全局档', worker_unresponsive:'工作进程无响应，正在恢复', restored:'全局档已恢复', preview:'浏览器预览',
     rust_fallback:'Rust 监听不可用，当前由 Shell 监听接管。点击“重新检测”重试 Rust。', restarted:'已重启服务', rustFirst:'Rust 优先', shellFirst:'Shell 优先',
     about:'关于', aboutLabel:'关于', aboutTitle:'关于 ColorOS Touch', aboutDev:'开发者 4tide · GitHub 开源项目', aboutPrompt:'是否跳转到 GitHub 查看本项目？', openGithub:'前往 GitHub',
-    starTitle:'ColorOS Touch 陪了你两天啦', starPrompt:'✨ 这是一个用爱发电的开源小项目。如果这 48 小时里它没给你添乱，甚至让手机顺手了一点，欢迎去 GitHub 点颗 Star 鼓励一下作者。', starLater:'以后再说', starGo:'去 GitHub 点 Star',
+    starTitle:'ColorOS Touch 陪了你两天啦', starPrompt:'✨ 这是一个用爱发电的开源小项目。如果这 48 小时里它没给你添乱，甚至让手机顺手了一点，欢迎去 GitHub 点颗 Star 鼓励一下作者。', starLater:'以后再说', starGo:'去 GitHub 点 Star', starClose:'关闭',
   };
   const en = {
     overview:'Overview', rules:'Rules', diagnostics:'Diagnostics', preferences:'Preferences', theme:'Theme', language:'Language', system:'System', light:'Light', dark:'Dark', done:'Done', nav:'Main navigation',
@@ -147,7 +147,7 @@ if (typeof document !== 'undefined') (() => {
     restart:'Retry start', resyncSent:'Detection requested', restore_failed:'Could not restore the global setting on stop', compatibility:'Compatibility rate', readOnly:'Could not read profile. Refresh to retry.', saved_not_applied:'Saved, but the service did not confirm applying the profile. Restart the service.', resync_failed:'The service did not confirm detection.', lock_unavailable:'This device has no usable flock; the module cannot run safely.', keyguard_unknown:'Lock screen state is unknown. Using the global preset.', worker_unresponsive:'Worker is unresponsive. Recovering.', restored:'Global preset restored', preview:'Browser preview',
     rust_fallback:'The Rust listener is unavailable; the Shell listener is handling events. Use Detect again to retry Rust.', restarted:'Service restarted', rustFirst:'Prefer Rust', shellFirst:'Prefer Shell',
     about:'About', aboutLabel:'About', aboutTitle:'About ColorOS Touch', aboutDev:'Developer 4tide · Open source on GitHub', aboutPrompt:'Open this project on GitHub?', openGithub:'Open GitHub',
-    starTitle:'ColorOS Touch has kept you company for two days', starPrompt:'✨ This is a small open-source project built with love. If it stayed out of your way over the last 48 hours, or even made your phone a little smoother, consider giving it a star on GitHub to encourage the author.', starLater:'Maybe later', starGo:'Star on GitHub',
+    starTitle:'ColorOS Touch has kept you company for two days', starPrompt:'✨ This is a small open-source project built with love. If it stayed out of your way over the last 48 hours, or even made your phone a little smoother, consider giving it a star on GitHub to encourage the author.', starLater:'Maybe later', starGo:'Star on GitHub', starClose:'Close',
   };
 
   const readPref = (key, fallback) => {
@@ -957,19 +957,40 @@ if (typeof document !== 'undefined') (() => {
     link.click();
     link.remove();
   }
-  let starPromptShowing = false;
+  let starPromptShowing = false, starPromptSubmitting = false, starPromptTimer;
+  function closeStarSnackbar() {
+    clearTimeout(starPromptTimer);
+    starPromptTimer = undefined;
+    $('star-snackbar').hidden = true;
+  }
+  function submitStar(choice) {
+    if (starPromptSubmitting || $('star-snackbar').hidden) return;
+    if (choice !== 'not_starred' && choice !== 'opened') return;
+    starPromptSubmitting = true;
+    closeStarSnackbar();
+    exec('star', choice)
+      .then(() => {
+        starPromptShowing = false;
+        starPromptSubmitting = false;
+        if (choice === 'opened') openProject();
+      })
+      .catch(() => {
+        starPromptShowing = false;
+        starPromptSubmitting = false;
+        notify('failed', true);
+      });
+  }
   async function checkStarPrompt() {
     if (preview || starPromptShowing) return;
-    const dialog = $('star-dialog');
-    if (dialog.open || document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]')) return;
     try {
       const state = parseFields(await exec('star'));
       if (starPromptShowing || state.due !== '1' || state.decision !== 'pending') return;
-      if (dialog.open || document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open]')) return;
       starPromptShowing = true;
-      dialog.returnValue = '';
-      openDialog(dialog);
-      dialog.focus({ preventScroll: true });
+      $('star-snackbar').hidden = false;
+      clearTimeout(starPromptTimer);
+      starPromptTimer = setTimeout(() => submitStar('not_starred'), 10000);
     } catch { /* Retry on the next launch; never interrupt the page. */ }
   }
   function bindDraft(id, key, property = 'value') {
@@ -1012,18 +1033,9 @@ if (typeof document !== 'undefined') (() => {
     $('refresh').onclick = () => { if (!profile) fetchProfile(); refreshStatus(); };
     $('preferences').onclick = () => openDialog($('prefs-dialog'));
     $('about-card').onclick = openProjectConfirm;
-    const starDialog = $('star-dialog');
-    starDialog.addEventListener('cancel', event => event.preventDefault());
-    starDialog.addEventListener('close', () => {
-      const choice = starDialog.returnValue;
-      if (choice !== 'not_starred' && choice !== 'opened') { starPromptShowing = false; return; }
-      exec('star', choice)
-        .then(() => {
-          starPromptShowing = false;
-          if (choice === 'opened') openProject();
-        })
-        .catch(() => { starPromptShowing = false; notify('failed', true); });
-    });
+    $('star-later').onclick = () => submitStar('not_starred');
+    $('star-close').onclick = () => submitStar('not_starred');
+    $('star-go').onclick = () => submitStar('opened');
     // The avatar is bundled locally as a validated PNG; if it is missing or
     // damaged, fall back to the CSS brand mark instead of a broken image.
     const avatar = $('about-avatar');
