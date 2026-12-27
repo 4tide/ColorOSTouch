@@ -287,6 +287,8 @@ async function run() {
         let output = '';
         if (op === 'config') output = 'revision=' + window.rev + '\n' + window.stored;
         if (op === 'status') output = window.noRust ? status.replace('experimental=1', 'experimental=0') : status;
+        if (op === 'disable') window.restore = window.restore ? 'restored=1' : 'error=restore_failed';
+        if (op === 'status' && window.restore) output = 'state=disabled\nenabled=0\n' + window.restore + '\n';
         if (op === 'save' || op === 'backend') {
           if (window.busyOnce) {
             window.busyOnce = false;
@@ -377,7 +379,14 @@ async function run() {
     await cases.locator('#message').filter({ hasText: /已载入其他窗口/ }).waitFor();
     assert.equal(await cases.locator('#rule-list select').inputValue(), '125');
     assert.match(await cases.evaluate(() => window.stored), /global_sample_rate=125\ncom.example.game=125/);
+    await cases.locator('label.switch').click();
+    await cases.waitForFunction(() => !document.querySelector('#enabled').checked && !document.querySelector('#enabled').disabled);
+    await cases.locator('nav [data-page="diagnostics"]').click();
+    await cases.locator('#retry-restore').click();
+    await cases.locator('#retry-restore').waitFor({ state: 'hidden' });
+    assert.equal(await cases.evaluate(() => window.restore), 'restored=1');
     await cases.locator('nav [data-page="rules"]').click();
+    console.log('PASS stale profile, conflict recovery, missed reload, failed backend switch and restore retry');
     await cases.locator('#advanced summary').click();
     await choose('#shortcut-action-0', '切换全局档');
     await cases.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('disabled'); }; });

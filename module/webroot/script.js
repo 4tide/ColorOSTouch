@@ -118,7 +118,7 @@ if (typeof document !== 'undefined') (() => {
   // the server-side worst case instead of reporting a false failure.
   const execTimeout = { restart: 40000, enable: 65000, disable: 65000, save: 40000, backend: 40000, resync: 40000 };
   const zh = {
-    config_changed:'其他窗口已更新配置。草稿已保留，撤销后将载入最新配置。', reloaded:'已载入其他窗口的修改，请重新选择档位。',
+    config_changed:'其他窗口已更新配置。草稿已保留，撤销后将载入最新配置。', retryRestore:'重试恢复全局档', reloaded:'已载入其他窗口的修改，请重新选择档位。',
     overview:'概览', rules:'规则', diagnostics:'诊断', preferences:'界面设置', theme:'主题', language:'语言', system:'系统', light:'浅色', dark:'深色', done:'完成', nav:'主导航',
     applied:'最近成功下发', enable:'启用触控优化', target:'目标档', global:'全局档', foreground:'前台应用', search:'搜索应用或包名', addRule:'新增规则', advanced:'高级设置',
     mappings:'触控命令映射', fallback:'为指定应用加强校准', watchlist:'应用包名（每行一个）', interval:'校准间隔（秒）', backend:'监听后端', shortcuts:'概览快捷操作',
@@ -135,7 +135,7 @@ if (typeof document !== 'undefined') (() => {
     starTitle:'ColorOS Touch 陪了你两天啦', starPrompt:'✨ 这是一个用爱发电的开源小项目。如果这 48 小时里它没给你添乱，甚至让手机顺手了一点，欢迎去 GitHub 点颗 Star 鼓励一下作者。', starLater:'以后再说', starGo:'去 GitHub 点 Star', starClose:'关闭',
   };
   const en = {
-    config_changed:'Settings changed elsewhere. Your draft is intact. Discard it to load the latest settings.', reloaded:'Loaded changes from another window. Select the preset again.',
+    config_changed:'Settings changed elsewhere. Your draft is intact. Discard it to load the latest settings.', retryRestore:'Retry global preset restoration', reloaded:'Loaded changes from another window. Select the preset again.',
     overview:'Overview', rules:'Rules', diagnostics:'Diagnostics', preferences:'Preferences', theme:'Theme', language:'Language', system:'System', light:'Light', dark:'Dark', done:'Done', nav:'Main navigation',
     applied:'Last applied', enable:'Enable touch optimization', target:'Target', global:'Global', foreground:'Foreground app', search:'Search apps or packages', addRule:'Add rule', advanced:'Advanced',
     mappings:'Touch command mappings', fallback:'Recheck selected apps more often', watchlist:'Package names, one per line', interval:'Recheck interval (seconds)', backend:'Listener backend', shortcuts:'Overview actions',
@@ -565,6 +565,8 @@ if (typeof document !== 'undefined') (() => {
     $('pending-note').hidden = !pending;
     $('restart').hidden = !(status.enabled === '1' && (pending || ['stopped', 'starting', 'degraded'].includes(state)));
     $('restart').disabled = busy || status.enabled !== '1';
+    $('retry-restore').hidden = !(state === 'disabled' && status.error === 'restore_failed');
+    $('retry-restore').disabled = busy;
     // Keep Shell selectable when an upgraded device cannot run a saved Rust preference.
     const rustAvailable = status.experimental === '1';
     $('backend').querySelector('option[value="rust"]').disabled = !rustAvailable;
@@ -1094,6 +1096,7 @@ if (typeof document !== 'undefined') (() => {
     $('enabled').onchange = () => changeEnabled($('enabled').checked);
     $('resync').onclick = runResync;
     $('restart').onclick = runRestart;
+    $('retry-restore').onclick = () => changeEnabled(false);
     $('refresh').onclick = () => { if (!profile) fetchProfile(); refreshStatus(); };
     $('preferences').onclick = () => openDialog($('prefs-dialog'));
     $('about-card').onclick = openProjectConfirm;
