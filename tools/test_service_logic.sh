@@ -310,6 +310,13 @@ run_prefix '
 check focused-display-missing-activity 0 $?
 
 run_prefix '
+    stamp_le 1801738780 1671 1801738780 1672 || exit 1
+    ! stamp_le 1801738780 1673 1801738780 1672 || exit 2
+    stamp_le 1801738780 1999 1801738781 1000
+'
+check split-epoch-comparison 0 $?
+
+run_prefix '
     screen=awake next_focus=60 last_confirm_cs=1 confirm_pending=0 confirm_gap_cs=50 now_cs=100
     monotonic_cs() { uptime=$now_cs; }
     checks=0

@@ -117,6 +117,21 @@ if [ "${TOUCH_TEST_REGRESSIONS:-0}" = 1 ]; then
     inject() {
         printf 'L%s.%s.1 @%s\n' "$worker" "$worker_start" "$1" > "runtime/$session/inbox"
     }
+    # Exercise Android mksh arithmetic with a synthetic clock, without changing
+    # the device time. A historical line precedes the signed 32-bit boundary.
+    mkdir clock-test
+    printf '#!/system/bin/sh\necho 1801738780172\n' > clock-test/date
+    cat > clock-test/logcat <<'SH'
+#!/system/bin/sh
+echo '1801738690.172 1000 1000 I screen_toggled: 1'
+echo '1801738781.672 1000 1000 I screen_toggled: 0'
+echo '1801738785.672 1000 1000 I screen_toggled: 1'
+echo '1801738795.672 1000 1000 I wm_set_keyguard_shown: [0,1]'
+SH
+    chmod 755 clock-test/date clock-test/logcat
+    PATH="$BASE/clock-test:$PATH" ctl --listener "$BASE/clock-test" > events.out
+    verify_value 'mksh epoch rollover' '@ready @screen:asleep @screen:awake @keyguard @lost ' "$(tr '\n' ' ' < events.out)"
+
     printf 'com.tencent.tmgp.sgame\n' > foreground
     ctl enable
     expect rate=360

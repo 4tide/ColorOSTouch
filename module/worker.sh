@@ -157,10 +157,19 @@ listener_main() {
     emit_listener '@lost'
 }
 
+# Android mksh uses signed 32-bit arithmetic. Compare seconds and milliseconds
+# separately, with fractional digits prefixed by 1 to avoid octal parsing.
+stamp_le() {
+    [ "$1" -lt "$3" ] || { [ "$1" -eq "$3" ] && [ "$2" -le "$4" ]; }
+}
+
 shell_listener() {
-    local cutoff line stamp second fraction pending= started=0 remaining timeout uptime dropped= stamp_ms
+    local cutoff line stamp second fraction pending= started=0 remaining timeout uptime
+    local cutoff_s cutoff_ms dropped_s= dropped_ms=
     cutoff=$(date +%s%3N 2>/dev/null)
-    case "$cutoff" in ''|*[!0-9]*) cutoff="$(clock)999" ;; esac
+    case "$cutoff" in ???|??|?|''|*[!0-9]*) cutoff="$(clock)999" ;; esac
+    cutoff_s=${cutoff%???}
+    cutoff_ms=1${cutoff#"$cutoff_s"}
     rm -f "$SESSION/raw"
     mkfifo "$SESSION/raw" || return 1
     "$SH" "$MODDIR/service.sh" --logcat "$SESSION" > "$SESSION/raw" &
@@ -187,25 +196,23 @@ shell_listener() {
         stamp=${line%% *}
         second=${stamp%%.*}; fraction=${stamp#*.}
         [ "$stamp" != "$second" ] || continue
-        case "$second:$fraction" in :*|*:|*[!0-9:]*) continue ;; esac
+        case "$second" in ''|*[!0-9]*) continue ;; esac
+        case "$fraction" in ''|*[!0-9]*) continue ;; esac
         fraction="${fraction}000"
-        fraction=${fraction%${fraction#???}}
-        fraction=${fraction#"${fraction%%[!0]*}"}
-        [ -n "$fraction" ] || fraction=0
-        stamp_ms=$((second * 1000 + fraction))
-        if [ "$stamp_ms" -le "$cutoff" ]; then
+        fraction=1${fraction%${fraction#???}}
+        if stamp_le "$second" "$fraction" "$cutoff_s" "$cutoff_ms"; then
             # One old line is the -T 1 replay. Two increasing lines that are
             # still far behind mean the wall clock moved backwards.
-            if [ -n "$dropped" ] && [ "$stamp_ms" -ge "$dropped" ] &&
-                [ "$((stamp_ms + 5000))" -lt "$cutoff" ]; then
-                cutoff=$((stamp_ms - 1000))
-                dropped=
+            if [ -n "$dropped_s" ] && stamp_le "$dropped_s" "$dropped_ms" "$second" "$fraction" &&
+                ! stamp_le "$((cutoff_s - 5))" "$cutoff_ms" "$second" "$fraction"; then
+                cutoff_s=$((second - 1))
+                cutoff_ms=$fraction
             else
-                if [ -z "$dropped" ] || [ "$stamp_ms" -gt "$dropped" ]; then dropped=$stamp_ms; fi
+                dropped_s=$second dropped_ms=$fraction
                 continue
             fi
         fi
-        dropped=
+        dropped_s=
         classify_event "$line" || continue
         if [ -z "$pending" ]; then monotonic_cs; started=$uptime; fi
         case "$event" in
