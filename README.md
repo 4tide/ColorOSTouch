@@ -90,7 +90,8 @@ Rust 优先时，若文件或 ABI 检查失败、冷启动连续失败 3 次，�
 - supervisor 被终止后，worker 会在一个检查周期内接手：拉起新的 supervisor、交接后退出；新 supervisor 启动时接管并驱逐旧 worker，保证任意时刻只有一个进程写 HAL。
 - supervisor 以 `oom_score_adj=-1000` 运行并脱离调用方进程组；worker 与监听器保持可回收，失控时被杀并由 supervisor 重建。
 - `enable` / `restart` 等待监听就绪和目标档成功下发；`disable` 等待工作进程退出并确认全局档恢复，失败会明确报告。这里的恢复确认仍以 HAL 指令返回值为准，不是硬件频率回读。
-- 配置保存后，若运行中的服务未确认应用，WebUI 会保留已保存的配置并提示重试或重启。
+- WebUI 通过系统 `sha256sum` 核对配置版本。仅切换后端时会保留磁盘上的其他设置。若编辑期间别处已保存新配置，页面会保留草稿并提示冲突。请先记下想保留的修改，再点「撤销」载入最新配置。
+- 若配置已保存但未确认生效，可在诊断页点「重新检测」从磁盘重新加载，或点「重试启动」。息屏恢复失败时服务自动退避重试。停用时恢复失败，可在诊断页点「重试恢复全局档」。
 - 诊断页的「重试启动」会在不改变当前档位的前提下重启 worker；`service.sh diag` 输出各层 PID、OOM 调整值、文件描述符数与重启相关状态，供 `adb` 排查。
 
 ## 开发与打包
@@ -135,7 +136,7 @@ TOUCH_TEST_REGRESSIONS=1 /system/bin/sh verify_on_device.sh
 TOUCH_TEST_RUST_FAIL=1 /system/bin/sh verify_on_device.sh
 ```
 
-第一组覆盖旧恢复标记、漏收重载、监听启动失败、焦点时序、多屏和锁屏状态。第二组验证 Rust 降级后重载规则和 Shell 重试间隔。
+第一组覆盖并发编辑冲突、旧恢复标记、漏收重载、息屏重试、监听启动失败、焦点时序、多屏、锁屏和 Shell 时间戳边界。第二组验证 Rust 降级后重载规则和 Shell 重试间隔。
 
 `tools/measure_listener.sh` 统计 supervisor、worker、监听器及 logcat 的 CPU 时间片和上下文切换次数。采样期间若进程身份发生变化，该轮终止。短命子进程不计入这两项，系统唤醒次数需另用 Perfetto 验证。
 

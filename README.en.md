@@ -88,6 +88,8 @@ State is published only when it changes; there is no periodic disk heartbeat. Sh
 
 ## Self-healing and fallback
 
+- The WebUI uses the system `sha256sum` to check profile revisions. Changing the backend preserves other saved settings. If another editor saves while you have a draft, the WebUI keeps your draft and reports a conflict. Note the changes you want to keep before choosing Discard to load the latest settings.
+- If the service has not confirmed a save, choose **Detect again** in Diagnostics to reload from disk, or use **Retry start**. Failed screen-off restoration is retried automatically with increasing delays. If restoration fails while disabling the module, choose **Retry global preset restoration** in Diagnostics.
 - If the supervisor is terminated, the worker takes over within one check cycle: it starts a new supervisor and hands over before exiting; the new supervisor takes over and evicts the old worker on startup, so at most one process writes the HAL at any time.
 - The supervisor runs with `oom_score_adj=-1000` and detaches from the caller's process group; the worker and listener stay reclaimable and are rebuilt by the supervisor if they run away.
 - After `disable`, the worker restores the global preset and exits within one cycle even if the supervisor is gone; `enable` verifies that the service actually started and restores the previous switch state on failure instead of leaving a false “enabled”.
@@ -135,7 +137,7 @@ TOUCH_TEST_REGRESSIONS=1 /system/bin/sh verify_on_device.sh
 TOUCH_TEST_RUST_FAIL=1 /system/bin/sh verify_on_device.sh
 ```
 
-The first suite covers stale restoration records, missed reloads, startup failures, focus timing, multiple displays and lock state. The second checks rule reloads and Shell retry delays after Rust fallback.
+The first suite covers concurrent edits, stale restoration records, missed reloads, screen-off retries, startup failures, focus timing, multiple displays, lock state and Shell timestamp boundaries. The second checks rule reloads and Shell retry delays after Rust fallback.
 
 `tools/measure_listener.sh` reports CPU ticks and context switches for the supervisor, worker, listener and logcat. It aborts the run if their identities change during sampling. Short-lived children are excluded from these counters. Measure scheduler wakeups separately with Perfetto.
 
