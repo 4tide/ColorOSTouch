@@ -116,7 +116,7 @@ if (typeof document !== 'undefined') (() => {
   const projectUrl = 'https://github.com/4tide/ColorOSTouch';
   // Control operations can wait on worker cleanup; keep the UI timeout above
   // the server-side worst case instead of reporting a false failure.
-  const execTimeout = { restart: 40000, enable: 40000, disable: 65000, save: 40000, backend: 40000, resync: 40000 };
+  const execTimeout = { restart: 40000, enable: 65000, disable: 65000, save: 40000, backend: 40000, resync: 40000 };
   const zh = {
     config_changed:'其他窗口已更新配置。草稿已保留，撤销后将载入最新配置。', reloaded:'已载入其他窗口的修改，请重新选择档位。',
     overview:'概览', rules:'规则', diagnostics:'诊断', preferences:'界面设置', theme:'主题', language:'语言', system:'系统', light:'浅色', dark:'深色', done:'完成', nav:'主导航',
@@ -129,7 +129,7 @@ if (typeof document !== 'undefined') (() => {
     shortcutsFailed:'快捷操作未能保存，请检查管理器的本地存储权限后重试', saved:'已保存', failed:'操作失败', config_invalid:'配置无效，请检查档位映射、包名和校准间隔', control_busy:'服务繁忙，请稍后重试', copied:'已复制', unavailable:'未找到日志', disable_pending:'服务未能在超时内停止',
     calcRule:'编辑规则', none:'无', turnOn:'开启服务', turnOff:'关闭服务', setGlobal:'切换全局档', foreground_unknown:'无法确认前台应用', event_stream_lost:'事件流中断，正在重连', apply_failed:'触控命令失败或超时',
     power_unknown:'无法确认屏幕状态', rust_unavailable:'此安装包或设备不支持 Rust 监听', rust_start_failed:'Rust 监听无法启动，正在重试', rust_unstable:'Rust 监听不稳定，正在重试', rust_failed:'Rust 监听失败，已降级为 Shell 监听', rust_binary_missing:'Rust 监听文件缺失，已降级为 Shell 监听', rust_abi_unsupported:'设备架构不支持 Rust 监听，已降级为 Shell 监听', rust_elf_invalid:'Rust 监听文件损坏，已降级为 Shell 监听', worker_exited:'工作进程已退出，正在重试',
-    restart:'重试启动', resyncSent:'已请求重新检测', restore_failed:'停用时未能恢复全局档', compatibility:'兼容档', readOnly:'读取配置失败，请刷新重试', saved_not_applied:'配置已保存，但服务未确认应用，请重新启用或重启服务', resync_failed:'服务未能确认重新检测', lock_unavailable:'未找到可用的 flock，模块无法安全运行', keyguard_unknown:'无法确认锁屏状态，已使用全局档', worker_unresponsive:'工作进程无响应，正在恢复', restored:'全局档已恢复', preview:'浏览器预览',
+    restart:'重试启动', resyncSent:'已请求重新检测', restore_failed:'停用时未能恢复全局档', compatibility:'兼容档', readOnly:'读取配置失败，请刷新重试', saved_not_applied:'配置已保存，尚未确认生效。请到诊断页点“重新检测”或“重试启动”。', resync_failed:'服务未能确认重新检测', lock_unavailable:'未找到可用的 flock，模块无法安全运行', keyguard_unknown:'无法确认锁屏状态，已使用全局档', worker_unresponsive:'工作进程无响应，正在恢复', restored:'全局档已恢复', preview:'浏览器预览',
     rust_fallback:'Rust 监听不可用，当前由 Shell 监听接管。点击“重新检测”重试 Rust。', restarted:'已重启服务', rustFirst:'Rust 优先', shellFirst:'Shell 优先',
     about:'关于', aboutLabel:'关于', aboutTitle:'关于 ColorOS Touch', aboutDev:'开发者 4tide · GitHub 开源项目', aboutPrompt:'是否跳转到 GitHub 查看本项目？', openGithub:'前往 GitHub',
     starTitle:'ColorOS Touch 陪了你两天啦', starPrompt:'✨ 这是一个用爱发电的开源小项目。如果这 48 小时里它没给你添乱，甚至让手机顺手了一点，欢迎去 GitHub 点颗 Star 鼓励一下作者。', starLater:'以后再说', starGo:'去 GitHub 点 Star', starClose:'关闭',
@@ -146,7 +146,7 @@ if (typeof document !== 'undefined') (() => {
     shortcutsFailed:'Could not save shortcuts. Check local storage permissions and try again.', saved:'Saved', failed:'Operation failed', config_invalid:'Invalid profile. Check rate mappings, package names, and interval.', control_busy:'Service is busy. Try again shortly.', copied:'Copied', unavailable:'No log entries', disable_pending:'The service did not stop before the timeout',
     calcRule:'Edit rules', none:'None', turnOn:'Enable service', turnOff:'Disable service', setGlobal:'Set global rate', foreground_unknown:'Foreground app could not be confirmed', event_stream_lost:'Event stream interrupted. Reconnecting.', apply_failed:'Touch command failed or timed out',
     power_unknown:'Screen state could not be confirmed', rust_unavailable:'Rust is unavailable on this build or device', rust_start_failed:'Rust listener could not start. Retrying.', rust_unstable:'Rust listener is unstable. Retrying.', rust_failed:'Rust listener failed. Using the Shell listener.', rust_binary_missing:'Rust listener is missing. Using the Shell listener.', rust_abi_unsupported:'This device cannot run the Rust listener. Using the Shell listener.', rust_elf_invalid:'Rust listener is damaged. Using the Shell listener.', worker_exited:'Worker stopped. Retrying.',
-    restart:'Retry start', resyncSent:'Detection requested', restore_failed:'Could not restore the global setting on stop', compatibility:'Compatibility rate', readOnly:'Could not read profile. Refresh to retry.', saved_not_applied:'Saved, but the service did not confirm applying the profile. Restart the service.', resync_failed:'The service did not confirm detection.', lock_unavailable:'This device has no usable flock; the module cannot run safely.', keyguard_unknown:'Lock screen state is unknown. Using the global preset.', worker_unresponsive:'Worker is unresponsive. Recovering.', restored:'Global preset restored', preview:'Browser preview',
+    restart:'Retry start', resyncSent:'Detection requested', restore_failed:'Could not restore the global setting on stop', compatibility:'Compatibility rate', readOnly:'Could not read profile. Refresh to retry.', saved_not_applied:'Saved. To apply the settings, open Diagnostics and choose Detect again or Retry start.', resync_failed:'The service did not confirm detection.', lock_unavailable:'This device has no usable flock; the module cannot run safely.', keyguard_unknown:'Lock screen state is unknown. Using the global preset.', worker_unresponsive:'Worker is unresponsive. Recovering.', restored:'Global preset restored', preview:'Browser preview',
     rust_fallback:'The Rust listener is unavailable; the Shell listener is handling events. Use Detect again to retry Rust.', restarted:'Service restarted', rustFirst:'Prefer Rust', shellFirst:'Prefer Shell',
     about:'About', aboutLabel:'About', aboutTitle:'About ColorOS Touch', aboutDev:'Developer 4tide · Open source on GitHub', aboutPrompt:'Open this project on GitHub?', openGithub:'Open GitHub',
     starTitle:'ColorOS Touch has kept you company for two days', starPrompt:'✨ This is a small open-source project built with love. If it stayed out of your way over the last 48 hours, or even made your phone a little smoother, consider giving it a star on GitHub to encourage the author.', starLater:'Maybe later', starGo:'Star on GitHub', starClose:'Close',
@@ -561,7 +561,9 @@ if (typeof document !== 'undefined') (() => {
     const fallback = status.fallback === '1';
     $('fallback-note').hidden = !fallback;
     if (fallback) $('fallback-note').textContent = t('rust_fallback');
-    $('restart').hidden = !(status.enabled === '1' && ['stopped', 'starting', 'degraded'].includes(state));
+    const pending = status.apply_pending === '1';
+    $('pending-note').hidden = !pending;
+    $('restart').hidden = !(status.enabled === '1' && (pending || ['stopped', 'starting', 'degraded'].includes(state)));
     $('restart').disabled = busy || status.enabled !== '1';
     // Keep Shell selectable when an upgraded device cannot run a saved Rust preference.
     const rustAvailable = status.experimental === '1';

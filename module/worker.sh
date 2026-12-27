@@ -811,23 +811,21 @@ worker_main() {
                 request=$SESSION/$request
                 [ -d "$request" ] || continue
                 result=ok
-                if [ "$control" = @reload ]; then
-                    if load_profile; then
-                        preferred=$configured_backend
-                        apply_backend_preference
+                # A previous save may have reached disk but missed this inbox.
+                if load_profile; then
+                    preferred=$configured_backend
+                    if [ "$control" = @resync ]; then next_probe=$SECONDS; fi
+                    if [ "$control:$preferred:$fallback" = @resync:rust:1 ]; then
+                        switch_to_rust
                     else
-                        error=config_invalid
-                        result=failed
+                        apply_backend_preference
                     fi
-                else
-                    next_probe=$SECONDS
-                    # Manual retry of the selected Rust listener after a fallback.
-                    [ "$fallback" = 0 ] || switch_to_rust
-                fi
-                if [ "$result" = ok ]; then
                     error=
                     sync_screen force
                     case "$error" in apply_failed|rate_mapping_invalid) result=failed ;; esac
+                else
+                    error=config_invalid
+                    result=failed
                 fi
                 if [ "$result" = ok ]; then
                     pending_request=$request  # Ack only after the active listener and target are ready.

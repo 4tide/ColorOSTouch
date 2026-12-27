@@ -209,6 +209,7 @@ show_status() {
     fi
     preferred=$(config_backend)
     printf 'preferred_backend=%s\n' "$preferred"
+    [ ! -f "$RUN/reload.pending" ] || printf 'apply_pending=1\n'
     if ! read_owner; then
         printf 'state=stopped\n'
         status_record "$RUN/boot.error"
@@ -558,6 +559,10 @@ case "${1:-}" in
             if [ "$previous_enabled" = 0 ] && read_owner; then send_control stop || true; fi
             fail enable_failed
         fi
+        if [ "$previous_enabled" = 1 ] && [ -f "$RUN/reload.pending" ]; then
+            request_control reload || fail saved_not_applied
+        fi
+        rm -f "$RUN/reload.pending"
         ;;
     disable)
         lock_control
@@ -586,7 +591,7 @@ case "${1:-}" in
         takeover_sessions || fail disable_pending
         rm -f "$RUN/owner" "$RUN/stopping"
         restore_if_needed "$was_enabled" || fail restore_failed
-        rm -f "$RUN/restore.pending"
+        rm -f "$RUN/restore.pending" "$RUN/reload.pending"
         exit 0
         ;;
     restart)
@@ -602,6 +607,7 @@ case "${1:-}" in
             kill -TERM "$owner_pid" 2>/dev/null || true
         fi
         wait_for_service "$restart_pid" "$restart_start" || fail restart_failed
+        rm -f "$RUN/reload.pending"
         ;;
     diag)
         [ -d "$RUN" ] || { printf 'runtime=missing\n'; exit 0; }
@@ -649,6 +655,7 @@ case "${1:-}" in
         save_profile "${2:-}" "${3:-}" "$1"
         case $? in 0) ;; 2) fail config_changed ;; *) fail config_invalid ;; esac
         if enabled; then
+            : > "$RUN/reload.pending" || fail saved_not_applied
             if read_owner; then
                 request_control reload || fail saved_not_applied
             else
@@ -656,6 +663,7 @@ case "${1:-}" in
                 wait_for_service || fail saved_not_applied
             fi
         fi
+        rm -f "$RUN/reload.pending"
         ;;
     resync)
         lock_control
@@ -666,6 +674,7 @@ case "${1:-}" in
             start_service
             wait_for_service || fail resync_failed
         fi
+        rm -f "$RUN/reload.pending"
         ;;
     ''|boot)
         # KernelSU and Magisk boot hooks can fire before Android's services are ready.

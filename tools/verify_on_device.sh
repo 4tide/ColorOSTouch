@@ -134,6 +134,20 @@ if [ "${TOUCH_TEST_REGRESSIONS:-0}" = 1 ]; then
 
     ctl enable
     current_worker
+    # Preserve the open FIFO while making delivery of the next reload fail.
+    for action in resync enable; do
+        mv "runtime/$session/inbox" "runtime/$session/held"
+        if ctl save "$(base64 updated | tr -d '\n')" 2> missed; then fail missed_reload; fi
+        mv "runtime/$session/held" "runtime/$session/inbox"
+        grep -qx saved_not_applied missed || fail missed_reason
+        expect apply_pending=1
+        ctl "$action"
+        expect rate=240
+        [ ! -e runtime/reload.pending ] || fail pending_after_recovery
+        ctl save "$(base64 before | tr -d '\n')"
+        expect rate=125
+        tap "Missed reload recovered by $action"
+    done
     # Start on a different command so the sleep transition actually calls HAL.
     printf 'com.tencent.tmgp.sgame\n' > foreground
     ctl resync

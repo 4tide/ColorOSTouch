@@ -65,7 +65,8 @@ async function run() {
         window.calls.push(op);
         let output = '';
         if (op === 'config') output = 'revision=' + 'a'.repeat(64) + '\n' + storedProfile;
-        if (op === 'status') output = status;
+        if (op === 'status') output = status + (window.pending ? 'apply_pending=1\n' : '');
+        if (op === 'resync') window.pending = false;
         if (op === 'apps' && window.failAppList) {
           originalSetTimeout(() => {
             window[callback](1, '', 'Application list unavailable');
@@ -79,6 +80,7 @@ async function run() {
           storedProfile = new TextDecoder().decode(Uint8Array.from(atob(payload), char => char.charCodeAt(0)));
           output = 'revision=' + 'b'.repeat(64) + '\n' + storedProfile;
           if (window.failApply) {
+            window.pending = true;
             originalSetTimeout(() => window[callback](1, output, 'saved_not_applied'), 10);
             return;
           }
@@ -244,9 +246,14 @@ async function run() {
     await page.evaluate(() => { window.failApply = true; });
     await page.locator('#save').click();
     await page.locator('#save-bar').waitFor({ state: 'hidden' });
-    await page.getByText('配置已保存，但服务未确认应用，请重新启用或重启服务', { exact: true }).waitFor();
+    await page.locator('#message').filter({ hasText: /配置已保存/ }).waitFor();
     await page.locator('nav [data-page="diagnostics"]').click();
     await page.locator('#diagnostics').waitFor();
+    await page.locator('#pending-note').waitFor();
+    assert.equal(await page.locator('#restart').isVisible(), true);
+    await page.locator('#resync').click();
+    await page.locator('#pending-note').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#restart').isVisible(), false);
     const beforeLogs = await page.evaluate(() => window.calls.filter(call => call === 'logs').length);
     assert.equal(beforeLogs, 0);
     await page.locator('#load-logs').click();
