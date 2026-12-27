@@ -1,6 +1,6 @@
 # Android probes, event normalization and worker policy.
 foreground_snapshot() {
-    local activities windows package
+    local activities windows package focused
     activities=$(limited dumpsys activity activities 2>/dev/null) || activities=
     windows=
     package=$(printf '%s\n' "$activities" | LC_ALL=C awk '
@@ -11,18 +11,38 @@ foreground_snapshot() {
         /Display #[0-9]+/ { display=$0; sub(/^.*Display #/,"",display); sub(/[^0-9].*$/,"",display) }
         /mTopFocusedDisplayId=[0-9]+/ { focused=$0; sub(/^.*mTopFocusedDisplayId=/,"",focused); sub(/[^0-9].*$/,"",focused) }
         /topResumedActivity[:=]/ { pkg=component($0); if (pkg!="") { top[display]=pkg; if (++count==1) only=pkg } }
-        END { if (focused!="" && top[focused]!="") print top[focused]; else if (focused=="" && count==1) print only }
+        END {
+            if (focused!="") print (top[focused]!="" ? top[focused] : "#" focused)
+            else if (count==1) print only
+        }
     ')
     if ! valid_package "$package"; then
         windows=$(limited dumpsys window displays 2>/dev/null) || return 1
-        package=$(printf '%s\n' "$windows" | LC_ALL=C awk '
+        focused=${package#\#}
+        package=$(printf '%s\n' "$windows" | LC_ALL=C awk -v focused="$focused" '
+            /mTopFocusedDisplayId=[0-9]+/ {
+                id=$0; sub(/^.*mTopFocusedDisplayId=/,"",id); sub(/[^0-9].*$/,"",id)
+                if (focused!="" && focused!=id) changed=1
+                focused=id
+            }
+            /^[[:space:]]*(Display:?[[:space:]]+mDisplayId=|Display #|mDisplayId=)[0-9]+/ {
+                display=$0; sub(/^.*(mDisplayId=|Display #)/,"",display); sub(/[^0-9].*$/,"",display)
+            }
             /mCurrentFocus=|mFocusedApp=/ {
                 if (!match($0, /[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+\/[A-Za-z0-9_.$]+/)) next
                 pkg=substr($0,RSTART,RLENGTH); sub(/\/.*/,"",pkg)
-                if (/mCurrentFocus=/ && !(pkg in focus)) { focus[pkg]=1; current=pkg; n++ }
-                if (/mFocusedApp=/ && !(pkg in app)) { app[pkg]=1; fallback=pkg; m++ }
+                screen[++count]=display; packages[count]=pkg; current[count]=($0 ~ /mCurrentFocus=/)
             }
-            END { if (n==1) print current; else if (n==0 && m==1) print fallback }
+            END {
+                if (changed) exit
+                for (i=1;i<=count;i++) {
+                    if (focused!="" && screen[i]!=focused) continue
+                    pkg=packages[i]
+                    if (current[i]) { if (!focus[pkg]++) { top=pkg; n++ } }
+                    else if (!app[pkg]++) { fallback=pkg; m++ }
+                }
+                if (n==1) print top; else if (n==0 && m==1) print fallback
+            }
         ')
     fi
     valid_package "$package" && printf '%s\n' "$package"
@@ -366,8 +386,14 @@ set_foreground() {
 
 sync_foreground() {
     local package
-    next_focus=0
     keyguard=$(keyguard_snapshot) || keyguard=unknown
+    # A real lock (or inconclusive result) takes effect immediately. An unlocked
+    # hint must not consume the pending check against a transitional snapshot.
+    if [ "${1:-}" = keyguard ] && [ "$keyguard" = unlocked ] && [ "$confirm_pending" = 1 ]; then
+        monotonic_cs
+        [ "$((uptime - confirm_start_cs))" -ge "$confirm_gap_cs" ] || return 0
+    fi
+    next_focus=0
     case "$keyguard" in
         unlocked)
             [ "$error" != keyguard_unknown ] || error=
@@ -833,7 +859,7 @@ worker_main() {
                 fi
                 ;;
             @keyguard)
-                if [ "$screen" = awake ]; then sync_foreground; fi
+                if [ "$screen" = awake ]; then sync_foreground keyguard; fi
                 ;;
             @app:*)
                 [ "$screen" != asleep ] || continue

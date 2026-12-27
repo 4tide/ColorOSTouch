@@ -302,12 +302,43 @@ run_prefix '
         if [ "$2" = activity ]; then
             printf "%s\n" "Display #0" "topResumedActivity=other.game/.A" "Display #1" "topResumedActivity=null" "mTopFocusedDisplayId=1"
         else
-            printf "%s\n" "mCurrentFocus=actual.app/.Main"
+            printf "%s\n" "Display: mDisplayId=1" "mCurrentFocus=actual.app/.Main"
         fi
     }
     [ "$(foreground_snapshot)" = actual.app ]
 '
 check focused-display-missing-activity 0 $?
+
+run_prefix '
+    limited() {
+        if [ "$2" = activity ]; then
+            printf "%s\n" "Display #0" "topResumedActivity=other.game/.A" "Display #1" "topResumedActivity=null" "mTopFocusedDisplayId=1"
+        else
+            printf "%s\n" "Display: mDisplayId=0" "mCurrentFocus=other.game/.Main" "Display: mDisplayId=1" "mCurrentFocus=null" "$candidate"
+        fi
+    }
+    candidate=mFocusedApp=actual.app/.Main
+    [ "$(foreground_snapshot)" = actual.app ] || exit 1
+    candidate=mFocusedApp=null
+    ! foreground_snapshot || exit 2
+    candidate=mTopFocusedDisplayId=0
+    ! foreground_snapshot
+'
+check window-focus-stays-on-display 0 $?
+
+run_prefix '
+    screen=awake mode=events keyguard=unlocked next_focus=12 confirm_pending=1 confirm_gap_cs=50 confirm_start_cs=100
+    foreground=game.app global_rate=125 applied=360 error= guard=unlocked
+    keyguard_snapshot() { echo "$guard"; }
+    foreground_snapshot() { echo old.launcher; }
+    monotonic_cs() { uptime=125; }
+    apply_target() { applied=$target; }
+    sync_foreground keyguard
+    [ "$confirm_pending:$next_focus:$applied:$foreground" = 1:12:360:game.app ] || exit 1
+    guard=locked; sync_foreground keyguard
+    [ "$confirm_pending:$applied:$foreground" = 0:125: ]
+'
+check keyguard-preserves-only-unlocked-confirmation 0 $?
 
 run_prefix '
     stamp_le 1801738780 1671 1801738780 1672 || exit 1

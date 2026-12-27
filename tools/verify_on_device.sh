@@ -26,7 +26,7 @@ printf '%s\n' "$*" >> "$TOUCH_FIXTURE_DIR/queries"
 if [ -e "$TOUCH_FIXTURE_DIR/multi-display" ]; then
     case "$1" in
       activity) printf '%s\n' 'Display #0' '  topResumedActivity=ActivityRecord{abc u0 com.other.game/.Main t12}' 'Display #1' '  topResumedActivity=null' 'mTopFocusedDisplayId=1' ;;
-      window) printf 'mCurrentFocus=Window{abc u0 com.actual.app/.Main}\n' ;;
+      window) printf '%s\n' 'Display: mDisplayId=0' 'mCurrentFocus=Window{abc u0 com.other.game/.Main}' 'Display: mDisplayId=1' 'mCurrentFocus=null' 'mFocusedApp=ActivityRecord{abc u0 com.actual.app/.Main t1}' ;;
     esac
     exit 0
 fi
@@ -117,6 +117,23 @@ if [ "${TOUCH_TEST_REGRESSIONS:-0}" = 1 ]; then
     inject() {
         printf 'L%s.%s.1 @%s\n' "$worker" "$worker_start" "$1" > "runtime/$session/inbox"
     }
+    ctl enable
+    current_worker
+    expect screen=awake
+    inject app:com.tencent.tmgp.sgame
+    sleep .21
+    inject keyguard
+    sleep .16
+    printf 'com.tencent.tmgp.sgame\n' > foreground
+    sleep 2.5
+    verify_value 'unlocked hint keeps confirmation' 'rate=360' "$(ctl status | grep '^rate=')"
+    printf 'true\n' > keyguard
+    inject keyguard
+    expect keyguard=locked
+    expect rate=125
+    printf 'false\n' > keyguard
+    ctl disable
+
     # Exercise Android mksh arithmetic with a synthetic clock, without changing
     # the device time. A historical line precedes the signed 32-bit boundary.
     mkdir clock-test
