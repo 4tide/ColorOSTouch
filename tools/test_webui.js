@@ -232,6 +232,7 @@ async function run() {
     await page.locator('#advanced summary').click();
     await page.locator('#shortcut-action-0-trigger').click();
     await menu.getByRole('option', { name: '切换全局档' }).click();
+    await menu.waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#shortcut-action-0-trigger').evaluate(button => document.activeElement === button), true);
     await page.locator('#shortcut-rate-0-trigger').click();
     await menu.getByRole('option', { name: '125 Hz' }).click();
@@ -264,6 +265,64 @@ async function run() {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     assert.deepEqual(errors, []);
     console.log('PASS 320px layout, themed dropdowns, viewport-aware app picker, rule editing, hidden refresh, unsaved protection, logs, theme, and language');
+    // An immediate backend switch must not commit unrelated draft settings.
+    const cases = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 760 } });
+    await cases.addInitScript(({ profile, status }) => {
+      window.stored = profile;
+      window.savedProfiles = [];
+      window.ksu = { exec(command, options, callback) {
+        const [, op, payload] = command.match(/service\.sh' (\w+)(?: '([^']+)')?/);
+        let output = '';
+        if (op === 'config') output = window.stored;
+        if (op === 'status') output = window.noRust ? status.replace('experimental=1', 'experimental=0') : status;
+        if (op === 'save') {
+          window.stored = new TextDecoder().decode(Uint8Array.from(atob(payload), ch => ch.charCodeAt(0)));
+          window.savedProfiles.push(window.stored);
+          if (window.holdSave) { window.finishSave = () => window[callback](0, '', ''); return; }
+        }
+        setTimeout(() => window[callback](0, output, ''), 5);
+      } };
+    }, { profile, status });
+    await cases.goto(url);
+    await cases.locator('#overview').getByText('示例应用', { exact: true }).waitFor();
+    const choose = async (selector, label) => {
+      await cases.locator(selector + '-trigger').click();
+      await cases.locator('#dropdown-menu').getByRole('option', { name: label, exact: true }).click();
+      await cases.locator('#dropdown-menu').waitFor({ state: 'hidden' });
+    };
+    await cases.locator('nav [data-page="rules"]').click();
+    await choose('#global-rate', '360 Hz');
+    await cases.locator('#preferences').click();
+    await choose('#backend', 'Rust 优先');
+    await cases.locator('#prefs-dialog button[value="done"]').click();
+    await cases.locator('#prefs-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await cases.evaluate(() => window.stored), profile.replace('backend=shell', 'backend=rust'));
+    assert.equal(await cases.locator('#global-rate').inputValue(), '360');
+    assert.equal(await cases.locator('#save-bar').isVisible(), true);
+    await cases.evaluate(() => { window.holdSave = true; });
+    await cases.locator('#save').click();
+    await cases.waitForFunction(() => !!window.finishSave);
+    assert.equal(await cases.locator('#discard').isDisabled(), true);
+    await cases.evaluate(() => { window.holdSave = false; window.finishSave(); });
+    await cases.locator('#save-bar').waitFor({ state:'hidden' });
+    assert.match(await cases.evaluate(() => window.stored), /global_sample_rate=360/);
+    await cases.evaluate(() => { window.noRust = true; });
+    await cases.locator('nav [data-page="diagnostics"]').click();
+    await cases.waitForFunction(() => document.querySelector('#backend option[value="rust"]').disabled);
+    await cases.locator('#preferences').click();
+    await choose('#backend', 'Shell 优先');
+    await cases.locator('#prefs-dialog button[value="done"]').click();
+    await cases.locator('#prefs-dialog').waitFor({ state: 'hidden' });
+    assert.match(await cases.evaluate(() => window.stored), /backend=shell/);
+    await cases.locator('nav [data-page="rules"]').click();
+    await cases.locator('#advanced summary').click();
+    await choose('#shortcut-action-0', '切换全局档');
+    await cases.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('disabled'); }; });
+    await cases.locator('#save').click();
+    await cases.getByText(/快捷操作未能保存/).waitFor();
+    assert.equal(await cases.locator('#save-bar').isVisible(), true);
+    await cases.close();
+    console.log('PASS backend-only save, pending save, Shell fallback preference, storage failure');
     if (process.env.COLOROS_PREVIEW) {
       const preview = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 730 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' });
       await preview.goto(url);

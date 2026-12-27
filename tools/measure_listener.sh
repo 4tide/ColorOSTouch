@@ -82,26 +82,25 @@ stop_service() {
 }
 
 module_pids() {
-    for dir in /proc/[0-9]*; do
-        [ -r "$dir/cmdline" ] || continue
-        command=$(tr '\0' ' ' < "$dir/cmdline" 2>/dev/null)
-        case "$command" in
-            *measure_listener.sh*) continue ;;
-            *"$BASE"*) printf '%s\n' "${dir#/proc/}" ;;
-        esac
+    local owner start boot session role pid
+    IFS=' ' read -r owner start boot session < runtime/owner || return 1
+    printf '%s\n' "$owner"
+    for role in worker listener logger; do
+        IFS=' ' read -r pid start < "runtime/$session/$role" || return 1
+        printf '%s\n' "$pid"
     done
 }
 
 sample() {
     local pid stat status
-    cpu=0; wakeups=0
+    cpu=0; context_switches=0; identities=
     for pid in $1; do
-        [ -r "/proc/$pid/stat" ] || continue
-        stat=$(cat "/proc/$pid/stat" 2>/dev/null) || continue
+        stat=$(cat "/proc/$pid/stat" 2>/dev/null) || return 1
         set -- ${stat##*) }
+        identities="$identities $pid:${20}"
         cpu=$((cpu + ${12:-0} + ${13:-0}))
-        status=$(cat "/proc/$pid/status" 2>/dev/null) || continue
-        wakeups=$((wakeups + $(printf '%s\n' "$status" | awk '/^(non)?voluntary_ctxt_switches:/ {sum += $2} END {print sum + 0}')))
+        status=$(cat "/proc/$pid/status" 2>/dev/null) || return 1
+        context_switches=$((context_switches + $(printf '%s\n' "$status" | awk '/^(non)?voluntary_ctxt_switches:/ {sum += $2} END {print sum + 0}')))
     done
 }
 
@@ -133,7 +132,7 @@ wait_hal() {
 }
 
 gap_ms=${TOUCH_CONFIRM_GAP_MS:-500}
-printf 'backend\tgap_ms\trun\tcpu_ticks\twakeups\tdumpsys\thal_calls\tactivity_queries\twindow_queries\tpower_queries\tswitch_ms\tfocus_queries\n'
+printf 'backend\tgap_ms\trun\tcpu_ticks\tcontext_switches\tdumpsys\thal_calls\tactivity_queries\twindow_queries\tpower_queries\tswitch_ms\tfocus_queries\n'
 for backend in shell rust; do
     if [ "$backend" = rust ] && [ ! -f module/bin/touch-listener ]; then
         echo "skip rust: module/bin/touch-listener missing" >&2
@@ -158,13 +157,19 @@ for backend in shell rust; do
             exit 1
         fi
         sleep 1
+        # Report only this stable process set. Short-lived children are not sampled.
         pids=$(module_pids)
         sample "$pids"
-        cpu_start=$cpu; wakeups_start=$wakeups
+        cpu_start=$cpu; switches_start=$context_switches; initial_ids=$identities
         feed_trace 1000
         sleep .5
+        pids=$(module_pids)
         sample "$pids"
-        cpu_used=$((cpu - cpu_start)); wakeups_used=$((wakeups - wakeups_start))
+        if [ "$identities" != "$initial_ids" ]; then
+            echo "backend=$backend run=$run process changed during measurement" >&2
+            exit 1
+        fi
+        cpu_used=$((cpu - cpu_start)); switches_used=$((context_switches - switches_start))
         sleep 1.2
         hal_before=$(wc -l < touch_calls)
         switch_start=$(date +%s%3N)
@@ -179,7 +184,7 @@ for backend in shell rust; do
         sleep 1.2
         focus_queries=$(( $(query_count activity) - focus_before ))
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-            "$backend" "$gap_ms" "$run" "$cpu_used" "$wakeups_used" \
+            "$backend" "$gap_ms" "$run" "$cpu_used" "$switches_used" \
             "$(wc -l < queries)" "$(wc -l < touch_calls)" \
             "$(query_count activity)" "$(query_count window)" "$(query_count power)" \
             "$switch_ms" "$focus_queries"

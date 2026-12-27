@@ -11,7 +11,7 @@ foreground_snapshot() {
         /Display #[0-9]+/ { display=$0; sub(/^.*Display #/,"",display); sub(/[^0-9].*$/,"",display) }
         /mTopFocusedDisplayId=[0-9]+/ { focused=$0; sub(/^.*mTopFocusedDisplayId=/,"",focused); sub(/[^0-9].*$/,"",focused) }
         /topResumedActivity[:=]/ { pkg=component($0); if (pkg!="") { top[display]=pkg; if (++count==1) only=pkg } }
-        END { if (focused!="" && top[focused]!="") print top[focused]; else if (count==1) print only }
+        END { if (focused!="" && top[focused]!="") print top[focused]; else if (focused=="" && count==1) print only }
     ')
     if ! valid_package "$package"; then
         windows=$(limited dumpsys window displays 2>/dev/null) || return 1
@@ -50,10 +50,12 @@ keyguard_snapshot() {
             delegate=v
         }
         /^[[:space:]]*mKeyguardShowing=(true|false)[[:space:]]*$/ {
-            if ($0 ~ /mKeyguardShowing=true/) explicit="locked"; else explicit="unlocked"
+            v=($0 ~ /mKeyguardShowing=true/ ? "locked" : "unlocked")
+            if (explicit && explicit!=v) conflict=1
+            explicit=v
         }
         END {
-            if (conflict || (!delegate && !explicit)) exit 1
+            if (conflict || (delegate && explicit && delegate!=explicit) || (!delegate && !explicit)) exit 1
             print (delegate ? delegate : explicit)
         }
     '
@@ -393,6 +395,10 @@ request_foreground() {
     local now
     monotonic_cs
     now=$uptime
+    # An early focus hint must not consume the trailing app confirmation.
+    if [ "$confirm_pending" = 1 ] && [ "$((now - confirm_start_cs))" -lt "$confirm_gap_cs" ]; then
+        return 0
+    fi
     if [ "$last_confirm_cs" = 0 ] ||
         [ "$((now - last_confirm_cs))" -ge "$confirm_gap_cs" ]; then
         sync_foreground
@@ -444,14 +450,21 @@ finish_worker() {
     # A handoff or a restart keeps the current rate; only a real stop restores
     # the global rate, otherwise the HAL would flicker between two values.
     if [ "${stopping:-0}" = 0 ] && [ "${handoff:-0}" = 0 ]; then
+        local disabling=0 profile_ok=1
         stopping=1
+        # Only a real disable can acknowledge restoration. It may follow a save
+        # that reached disk but never reached this worker's inbox.
+        if ! enabled; then
+            disabling=1
+            load_profile || profile_ok=0
+        fi
         target=$global_rate
         foreground=
-        if apply_target force; then
-            printf 'restored=1\n' > "$RUN/stop.status"
+        if apply_target force && [ "$profile_ok" = 1 ]; then
+            [ "$disabling" = 0 ] || printf 'restored=1\n' > "$RUN/stop.status"
         else
             log_message error=restore_failed
-            printf 'error=restore_failed\n' > "$RUN/stop.status"
+            [ "$disabling" = 0 ] || printf 'error=restore_failed\n' > "$RUN/stop.status"
         fi
     fi
     worker_publish
@@ -537,6 +550,8 @@ apply_backend_preference() {
         worker_publish
         return 0
     fi
+    # A rules-only reload is not a manual retry of a failed Rust backend.
+    [ "$fallback" = 0 ] || return 0
     switch_to_rust
 }
 
@@ -605,12 +620,16 @@ worker_main() {
         fi
     fi
     configure_initial_backend
+    # Android mksh can close descriptor 7 when it execs the worker shell.
+    [ -p "$SESSION/heartbeat" ] || return 1
+    exec 7<> "$SESSION/heartbeat"
     exec 3<> "$SESSION/inbox"
     trap 'on_worker_signal' HUP INT TERM
     mode=recovery
     next_retry=0
     start_listener "$backend"
-    next_power=0
+    # A reader that never becomes ready must not suppress all calibration.
+    next_power=$((SECONDS + 5))
     next_focus=0
     worker_publish
     while :; do
@@ -659,6 +678,8 @@ worker_main() {
                 stop_listener
                 stream_error=event_stream_lost
                 log_message "error=$stream_error backend=$backend${native_error:+ native_error=$native_error}"
+                [ "$((SECONDS - listener_started))" -lt 30 ] || retry_delay=1
+                next_retry=$((SECONDS + retry_delay))
                 if [ "$backend" = rust ]; then
                     rust_failures=$((rust_failures + 1))
                     [ "$rust_down_since" -gt 0 ] || rust_down_since=$SECONDS
@@ -667,14 +688,12 @@ worker_main() {
                         fallback=1
                         backend=shell
                         backend_error=rust_failed
+                        next_retry=$SECONDS
                         rust_retry_at=$((SECONDS + 1800))
                         log_message "error=backend_fallback reason=rust_failed failures=$rust_failures"
                     elif [ "$rust_failures" -ge 2 ]; then backend_error=rust_unstable
                     else backend_error=rust_start_failed; fi
                 fi
-                [ "$((SECONDS - listener_started))" -lt 30 ] || retry_delay=1
-                next_retry=$((SECONDS + retry_delay))
-                if [ "$backend_error" = rust_failed ] && [ "$fallback" = 1 ]; then next_retry=$SECONDS; fi
                 [ "$retry_delay" -ge 8 ] || retry_delay=$((retry_delay * 2))
                 if [ "$screen" != unknown ]; then sync_screen force; fi
                 worker_publish
@@ -807,7 +826,7 @@ worker_main() {
                 fi
                 ;;
             @keyguard)
-                if [ "$screen" != asleep ]; then sync_foreground; fi
+                if [ "$screen" = awake ]; then sync_foreground; fi
                 ;;
             @app:*)
                 [ "$screen" != asleep ] || continue

@@ -16,12 +16,25 @@ fi
 mkdir -p mock
 cat > mock/logcat <<'SH'
 #!/system/bin/sh
+[ ! -e "$TOUCH_FIXTURE_DIR/fail-stream" ] || exit 1
 printf '%s 1000 1000 I wm_set_resumed_activity: [0,com.old.app/.Main,resume]\n' "$(( $(date +%s) - 90 )).123"
 exec cat "$TOUCH_FIXTURE_DIR/events"
 SH
 cat > mock/dumpsys <<'SH'
 #!/system/bin/sh
 printf '%s\n' "$*" >> "$TOUCH_FIXTURE_DIR/queries"
+if [ -e "$TOUCH_FIXTURE_DIR/multi-display" ]; then
+    case "$1" in
+      activity) printf '%s\n' 'Display #0' '  topResumedActivity=ActivityRecord{abc u0 com.other.game/.Main t12}' 'Display #1' '  topResumedActivity=null' 'mTopFocusedDisplayId=1' ;;
+      window) printf 'mCurrentFocus=Window{abc u0 com.actual.app/.Main}\n' ;;
+    esac
+    exit 0
+fi
+if [ "$1 $2" = 'window policy' ] && [ -e "$TOUCH_FIXTURE_DIR/conflicting-keyguard" ]; then
+    printf '  KeyguardServiceDelegate\n    showing=false\nmKeyguardShowing=true\n'
+    exit 0
+fi
+if [ "$1" = power ] && [ -e "$TOUCH_FIXTURE_DIR/fail-power" ]; then exit 1; fi
 case "$1" in
   power) printf '  mWakefulness=%s\n' "$(cat "$TOUCH_FIXTURE_DIR/power")" ;;
   window) [ "$2" = policy ] && printf '  KeyguardServiceDelegate\n    showing=%s\n' "$(cat "$TOUCH_FIXTURE_DIR/keyguard")" ;;
@@ -86,6 +99,126 @@ ctl config > before
 [ "$(grep -F 'fallback_method=' before)" = fallback_method=polling ] || fail migration_method
 if ctl save 'bm90IHZhbGlk'; then fail invalid_config_accepted; fi
 ctl config | cmp - before || fail invalid_config_changed_file
+# Targeted failure tests run only inside this fixture, with a private inbox and mock HAL.
+if [ "${TOUCH_TEST_REGRESSIONS:-0}" = 1 ]; then
+    failures=0
+    verify_value() {
+        if [ "$2" = "$3" ]; then
+            tap "$1 ($3)"
+        else
+            echo "FAIL $1 expected=[$2] actual=[$3]" >&2
+            failures=$((failures + 1))
+        fi
+    }
+    current_worker() {
+        IFS=' ' read -r owner owner_token boot session < runtime/owner
+        IFS=' ' read -r worker worker_start < "runtime/$session/worker"
+    }
+    inject() {
+        printf 'L%s.%s.1 @%s\n' "$worker" "$worker_start" "$1" > "runtime/$session/inbox"
+    }
+    printf 'com.tencent.tmgp.sgame\n' > foreground
+    ctl enable
+    expect rate=360
+    current_worker
+    # A previous worker finished cleanly. Its replacement then disappeared.
+    old_worker=$worker
+    kill -TERM "$old_worker"
+    n=0
+    while [ "$n" -lt 80 ]; do
+        if [ -s "runtime/$session/worker" ]; then
+            current_worker
+            [ "$worker" = "$old_worker" ] || break
+        fi
+        sleep .1
+        n=$((n + 1))
+    done
+    [ "$worker" != "$old_worker" ] || fail missing_replacement
+    expect ready=1
+    expect rate=360
+    # Seed the previous worker's success record even if its termination raced a HAL call.
+    printf 'restored=1\n' > runtime/stop.status
+    kill -STOP "$owner"
+    kill -KILL "$worker" "$owner"
+    sleep .3
+    ctl disable
+    verify_value '01a stale stop result' '-c wo 0 26 0' "$(tail -n 1 touch_calls)"
+    ctl enable
+    expect rate=360
+    ctl diag > diagnostic
+    for field in worker_pid listener_pid logger_pid; do
+        if grep -Eq "^${field}=[0-9]+$" diagnostic; then tap "diag $field"; else
+            echo "FAIL diag $field" >&2
+            failures=$((failures + 1))
+        fi
+    done
+    # Durable save, but delivery of the reload request was lost.
+    sed 's/^global_sample_rate=125$/global_sample_rate=240/' before > module/touch_profile.conf
+    ctl disable
+    verify_value '01b stop after missed reload' '-c wo 0 26 1' "$(tail -n 1 touch_calls)"
+    cp before module/touch_profile.conf
+
+    printf 'app.lawnchair\n' > foreground
+    : > queries
+    : > touch_calls
+    : > fail-stream
+    printf '1\n' > module/touch_enabled.flag
+    ctl boot
+    sleep 8
+    verify_value '02 cold recovery' '-c wo 0 26 0' "$(tail -n 1 touch_calls)"
+    echo "cold recovery queries=$(wc -l < queries) calls=$(wc -l < touch_calls)"
+    ctl disable
+    rm -f fail-stream
+
+    ctl enable
+    expect ready=1
+    current_worker
+    sleep 1
+    : > queries
+    inject app:com.tencent.tmgp.sgame
+    sleep .21
+    inject focus
+    sleep .16
+    printf 'com.tencent.tmgp.sgame\n' > foreground
+    sleep 2.5
+    verify_value '03 trailing confirmation' 'rate=360' "$(ctl status | grep '^rate=')"
+    verify_value '03 confirmation count' 1 "$(activity_queries)"
+
+    : > multi-display
+    verify_value '05 focused display' 'com.actual.app' "$(ctl --foreground)"
+    rm -f multi-display
+    : > conflicting-keyguard
+    ctl resync
+    verify_value 'conflicting lock snapshots' 'rate=125' "$(ctl status | grep '^rate=')"
+    rm -f conflicting-keyguard
+    ctl resync
+    expect rate=360
+    : > fail-power
+    inject screen:asleep
+    expect screen=unknown
+    expect rate=125
+    inject keyguard
+    sleep .6
+    verify_value '06 unknown power' 'rate=125' "$(ctl status | grep '^rate=')"
+    rm -f fail-power
+    ctl resync
+    expect rate=360
+    ctl disable
+    # No previous acknowledgement may hide a real failure; a second disable must retry.
+    ctl enable
+    expect rate=360
+    : > fail-touch
+    if ctl disable; then fail restore_failure_not_reported; fi
+    expect error=restore_failed
+    rm -f fail-touch
+    ctl disable
+    expect restored=1
+    count_before=$(wc -l < touch_calls)
+    ctl disable
+    verify_value '01c idempotent after retry' "$count_before" "$(wc -l < touch_calls)"
+    [ "$failures" = 0 ] || fail "regressions=$failures"
+    exit 0
+fi
 if [ "${TOUCH_TEST_RUST_FAIL:-0}" = 1 ] || [ "${TOUCH_TEST_RUST_BROKEN:-0}" = 1 ]; then
     [ -f module/bin/touch-listener ] || fail native_binary_missing
     # Exercise the listener failure path with a script standing in for the ELF.
@@ -120,6 +253,19 @@ if [ "${TOUCH_TEST_RUST_FAIL:-0}" = 1 ] || [ "${TOUCH_TEST_RUST_BROKEN:-0}" = 1 
     expect fallback=1
     expect ready=1
     grep -F 'native_error=spawn' runtime/touch.log >/dev/null || fail native_error_log
+    attempts=$(grep -c 'native_error=spawn' runtime/touch.log)
+    ctl save "$(base64 before | tr -d '\n')"
+    [ "$(grep -c 'native_error=spawn' runtime/touch.log)" = "$attempts" ] || fail reload_retried_rust
+    # Losing the fallback stream should use the normal retry delay.
+    IFS=' ' read -r owner owner_token boot session < runtime/owner
+    IFS=' ' read -r logger token < "runtime/$session/logger"
+    : > fail-stream
+    kill -KILL "$logger"
+    expect error=event_stream_lost
+    sleep 3
+    failures=$(grep -c 'error=event_stream_lost backend=shell' runtime/touch.log)
+    [ "$failures" -le 3 ] || fail "shell_retry_storm=$failures"
+    tap "Fallback reload keeps Shell and backs off after stream loss ($failures failures)"
     ctl disable
     expect enabled=0
     tap 'Persistent cold-start native failure falls back to Shell before enable returns'

@@ -125,7 +125,7 @@ if (typeof document !== 'undefined') (() => {
     newRule:'新增应用规则', packageName:'应用包名', installedApps:'已安装应用', cancel:'取消', add:'添加', leavePrompt:'离开此页前，保存或放弃修改。', remove:'移除', empty:'没有匹配的应用规则',
     loading:'加载中', running:'运行中', paused:'息屏暂停', degraded:'降级运行', disabled:'已关闭', stopped:'服务未运行', starting:'启动中', stopping:'停止中', unknown:'未知',
     events:'事件监听', watchlistMode:'名单轮询', recovery:'监听恢复中', screen:'屏幕', awake:'亮屏', asleep:'息屏', keyguard:'锁屏状态', locked:'已锁屏', unlocked:'已解锁', mode:'检测方式', updated:'最后更新', reason:'诊断信息', release:'版本类型', official:'正式版',
-    saved:'已保存', failed:'操作失败', config_invalid:'配置无效，请检查档位映射、包名和校准间隔', control_busy:'服务繁忙，请稍后重试', copied:'已复制', unavailable:'未找到日志', disable_pending:'服务未能在超时内停止',
+    shortcutsFailed:'快捷操作未能保存，请检查管理器的本地存储权限后重试', saved:'已保存', failed:'操作失败', config_invalid:'配置无效，请检查档位映射、包名和校准间隔', control_busy:'服务繁忙，请稍后重试', copied:'已复制', unavailable:'未找到日志', disable_pending:'服务未能在超时内停止',
     calcRule:'编辑规则', none:'无', turnOn:'开启服务', turnOff:'关闭服务', setGlobal:'切换全局档', foreground_unknown:'无法确认前台应用', event_stream_lost:'事件流中断，正在重连', apply_failed:'触控命令失败或超时',
     power_unknown:'无法确认屏幕状态', rust_unavailable:'此安装包或设备不支持 Rust 监听', rust_start_failed:'Rust 监听无法启动，正在重试', rust_unstable:'Rust 监听不稳定，正在重试', rust_failed:'Rust 监听失败，已降级为 Shell 监听', rust_binary_missing:'Rust 监听文件缺失，已降级为 Shell 监听', rust_abi_unsupported:'设备架构不支持 Rust 监听，已降级为 Shell 监听', rust_elf_invalid:'Rust 监听文件损坏，已降级为 Shell 监听', worker_exited:'工作进程已退出，正在重试',
     restart:'重试启动', resyncSent:'已请求重新检测', restore_failed:'停用时未能恢复全局档', compatibility:'兼容档', readOnly:'读取配置失败，请刷新重试', saved_not_applied:'配置已保存，但服务未确认应用，请重新启用或重启服务', resync_failed:'服务未能确认重新检测', lock_unavailable:'未找到可用的 flock，模块无法安全运行', keyguard_unknown:'无法确认锁屏状态，已使用全局档', worker_unresponsive:'工作进程无响应，正在恢复', restored:'全局档已恢复', preview:'浏览器预览',
@@ -141,7 +141,7 @@ if (typeof document !== 'undefined') (() => {
     newRule:'New app rule', packageName:'Package name', installedApps:'Installed apps', cancel:'Cancel', add:'Add', leavePrompt:'Save or discard your changes before leaving.', remove:'Remove', empty:'No matching rules',
     loading:'Loading', running:'Running', paused:'Screen off', degraded:'Degraded', disabled:'Off', stopped:'Service stopped', starting:'Starting', stopping:'Stopping', unknown:'Unknown',
     events:'Event stream', watchlistMode:'Watchlist polling', recovery:'Reconnecting', screen:'Screen', awake:'On', asleep:'Off', keyguard:'Lock screen', locked:'Locked', unlocked:'Unlocked', mode:'Detection', updated:'Last updated', reason:'Diagnostics', release:'Release', official:'Official',
-    saved:'Saved', failed:'Operation failed', config_invalid:'Invalid profile. Check rate mappings, package names, and interval.', control_busy:'Service is busy. Try again shortly.', copied:'Copied', unavailable:'No log entries', disable_pending:'The service did not stop before the timeout',
+    shortcutsFailed:'Could not save shortcuts. Check local storage permissions and try again.', saved:'Saved', failed:'Operation failed', config_invalid:'Invalid profile. Check rate mappings, package names, and interval.', control_busy:'Service is busy. Try again shortly.', copied:'Copied', unavailable:'No log entries', disable_pending:'The service did not stop before the timeout',
     calcRule:'Edit rules', none:'None', turnOn:'Enable service', turnOff:'Disable service', setGlobal:'Set global rate', foreground_unknown:'Foreground app could not be confirmed', event_stream_lost:'Event stream interrupted. Reconnecting.', apply_failed:'Touch command failed or timed out',
     power_unknown:'Screen state could not be confirmed', rust_unavailable:'Rust is unavailable on this build or device', rust_start_failed:'Rust listener could not start. Retrying.', rust_unstable:'Rust listener is unstable. Retrying.', rust_failed:'Rust listener failed. Using the Shell listener.', rust_binary_missing:'Rust listener is missing. Using the Shell listener.', rust_abi_unsupported:'This device cannot run the Rust listener. Using the Shell listener.', rust_elf_invalid:'Rust listener is damaged. Using the Shell listener.', worker_exited:'Worker stopped. Retrying.',
     restart:'Retry start', resyncSent:'Detection requested', restore_failed:'Could not restore the global setting on stop', compatibility:'Compatibility rate', readOnly:'Could not read profile. Refresh to retry.', saved_not_applied:'Saved, but the service did not confirm applying the profile. Restart the service.', resync_failed:'The service did not confirm detection.', lock_unavailable:'This device has no usable flock; the module cannot run safely.', keyguard_unknown:'Lock screen state is unknown. Using the global preset.', worker_unresponsive:'Worker is unresponsive. Recovering.', restored:'Global preset restored', preview:'Browser preview',
@@ -154,7 +154,7 @@ if (typeof document !== 'undefined') (() => {
     try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
   };
   const writePref = (key, value) => {
-    try { localStorage.setItem(key, value); } catch { /* Some managers disable storage. */ }
+    try { localStorage.setItem(key, value); return true; } catch { return false; }
   };
   const themeMedia = matchMedia('(prefers-color-scheme: dark)');
   let locale = zh;
@@ -369,7 +369,6 @@ if (typeof document !== 'undefined') (() => {
         syncDropdown(select);
         select.dispatchEvent(new Event('input', { bubbles: true }));
         select.dispatchEvent(new Event('change', { bubbles: true }));
-        if (!trigger.isConnected) $(trigger.id)?.focus({ preventScroll: true });
       };
       return item;
     });
@@ -394,7 +393,9 @@ if (typeof document !== 'undefined') (() => {
     activeDropdown = null;
     trigger.setAttribute('aria-expanded', 'false');
     closeDialog(dropdownMenu).then(() => {
-      if (restoreFocus && !activeDropdown && trigger.isConnected) trigger.focus({ preventScroll: true });
+      // The shortcut editor rebuilds its triggers while the modal is closing.
+      const current = trigger.isConnected ? trigger : $(trigger.id);
+      if (restoreFocus && !activeDropdown) current?.focus({ preventScroll: true });
     });
   }
 
@@ -472,6 +473,8 @@ if (typeof document !== 'undefined') (() => {
   function updateDirty() {
     $('save-bar').hidden = !dirty();
     $('save').disabled = busy;
+    $('discard').disabled = busy;
+    $('rules').inert = busy;
   }
   function renderRules() {
     if (!profile) return;
@@ -549,8 +552,10 @@ if (typeof document !== 'undefined') (() => {
     if (fallback) $('fallback-note').textContent = t('rust_fallback');
     $('restart').hidden = !(status.enabled === '1' && ['stopped', 'starting', 'degraded'].includes(state));
     $('restart').disabled = busy || status.enabled !== '1';
-    // Without a usable native listener the preference cannot be honoured.
-    $('backend').disabled = !profile || busy || status.experimental !== '1';
+    // Keep Shell selectable when an upgraded device cannot run a saved Rust preference.
+    const rustAvailable = status.experimental === '1';
+    $('backend').querySelector('option[value="rust"]').disabled = !rustAvailable;
+    $('backend').disabled = !profile || busy || (!rustAvailable && profile.backend !== 'rust');
     syncDropdown($('backend'));
     const rows = [
       ['state', t(state)], ['backend', status.backend || '—'],
@@ -858,11 +863,14 @@ if (typeof document !== 'undefined') (() => {
     if (page === 'overview' && !document.hidden && !busy && !statusJob) timer = setTimeout(() => refreshStatus(), 15000);
   }
   function setBusy(value) { busy = value; renderStatus(); updateDirty(); schedule(); }
-  async function save() {
+  async function save(backendOnly = false) {
     if (busy || !profile) return false;
     setBusy(true);
     try {
-      const snapshot = serializeProfile(profile);
+      // Switching listeners is immediate, but must leave the rules draft untouched.
+      const snapshot = backendOnly
+        ? serializeProfile({ ...parseProfile(original), backend: profile.backend })
+        : serializeProfile(profile);
       const shortcutsSnapshot = JSON.stringify(shortcuts);
       const payload = encode(snapshot);
       if (payload.length > 60000) throw new Error('config_invalid');
@@ -875,8 +883,15 @@ if (typeof document !== 'undefined') (() => {
         }
       }
       original = snapshot;
-      originalShortcuts = shortcutsSnapshot;
-      writePref('touch-ui-shortcuts-v2', originalShortcuts);
+      if (!backendOnly && shortcutsSnapshot !== originalShortcuts) {
+        if (!writePref('touch-ui-shortcuts-v2', shortcutsSnapshot)) {
+          await refreshStatus(true);
+          notify([warning, 'shortcutsFailed'].filter(Boolean).map(t).join(' · '));
+          $('message').dataset.error = 'true';
+          return false;
+        }
+        originalShortcuts = shortcutsSnapshot;
+      }
       await refreshStatus(true);
       notify(warning || 'saved', Boolean(warning));
       return true;
@@ -886,7 +901,7 @@ if (typeof document !== 'undefined') (() => {
     } finally { setBusy(false); }
   }
   function discard() {
-    if (!original) return;
+    if (busy || !original) return;
     profile = parseProfile(original);
     shortcuts = JSON.parse(originalShortcuts);
     renderProfile();
@@ -1017,7 +1032,7 @@ if (typeof document !== 'undefined') (() => {
       if (next === previous) return;
       profile.backend = next;
       updateDirty();
-      if (!(await save())) {
+      if (!(await save(true))) {
         profile.backend = previous;
         $('backend').value = previous;
         syncDropdown($('backend'));
@@ -1025,7 +1040,7 @@ if (typeof document !== 'undefined') (() => {
       }
     });
     $('search').oninput = renderRules;
-    $('save').onclick = save;
+    $('save').onclick = () => save();
     $('discard').onclick = discard;
     $('enabled').onchange = () => changeEnabled($('enabled').checked);
     $('resync').onclick = runResync;

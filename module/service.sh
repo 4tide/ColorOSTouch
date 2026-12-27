@@ -422,8 +422,9 @@ supervisor_cleanup() {
         fi
     fi
     if [ -n "${SESSION:-}" ]; then
-        local owner_pid owner_start owner_boot
-        if IFS=' ' read -r owner_pid owner_start owner_boot 2>/dev/null < "$RUN/owner" &&
+        local owner_pid owner_start owner_boot owner_session
+        if IFS=' ' read -r owner_pid owner_start owner_boot owner_session 2>/dev/null < "$RUN/owner" &&
+            [ "$owner_session" = "${SESSION##*/}" ] &&
             [ "$owner_pid" = "$$" ] && [ "$owner_boot" = "$(boot_id)" ] &&
             identity_matches "$owner_pid" "$owner_start"; then
             rm -f "$RUN/owner"
@@ -556,6 +557,8 @@ case "${1:-}" in
         was_enabled=0
         if enabled || [ -f "$RUN/restore.pending" ] || read_owner; then
             was_enabled=1
+            # Only accept an acknowledgement produced after this disable begins.
+            rm -f "$RUN/stop.status" || fail disable_failed
             : > "$RUN/restore.pending" || fail disable_failed
         fi
         set_enabled 0 || fail disable_failed
@@ -614,13 +617,23 @@ case "${1:-}" in
                 esac
             done < "$SESSION/status"
             if identity_matches "$diag_pid" "$diag_start"; then
-                printf 'worker=alive\n'
+                printf 'worker=alive\nworker_pid=%s\n' "$diag_pid"
                 printf 'worker_oom=%s\n' "$(cat "/proc/$diag_pid/oom_score_adj" 2>/dev/null)"
                 printf 'worker_fds=%s\n' "$(ls "/proc/$diag_pid/fd" 2>/dev/null | wc -l)"
             else
                 printf 'worker=missing\n'
             fi
         fi
+        for role in listener logger; do
+            if [ -n "${SESSION:-}" ] && IFS=' ' read -r diag_pid diag_start 2>/dev/null < "$SESSION/$role" &&
+                identity_matches "$diag_pid" "$diag_start"; then
+                printf '%s_pid=%s\n' "$role" "$diag_pid"
+                printf '%s_oom=%s\n' "$role" "$(cat "/proc/$diag_pid/oom_score_adj" 2>/dev/null)"
+                printf '%s_fds=%s\n' "$role" "$(ls "/proc/$diag_pid/fd" 2>/dev/null | wc -l)"
+            else
+                printf '%s_pid=missing\n' "$role"
+            fi
+        done
         printf 'sessions=%s\n' "$(set +f; ls -d "$RUN"/session.* 2>/dev/null | wc -l)"
         if validate_profile "$CONFIG" >/dev/null 2>&1; then printf 'config=valid\n'; else printf 'config=invalid\n'; fi
         ;;

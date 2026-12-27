@@ -78,8 +78,8 @@ wait_state() {
 count() { grep -c "$1" "$2" 2>/dev/null || true; }
 
 snapshot() {
-    status_writes=$(count ' status$' mv_calls)
-    logger_writes=$(count ' logger$' mv_calls)
+    status_writes=$(count '/status$' mv_calls)
+    logger_writes=$(count '/logger$' mv_calls)
     rotations=$(count 'touch.log.1$' mv_calls)
     log_lines=$(wc -l < runtime/touch.log 2>/dev/null || echo 0)
     descriptions=$(wc -l < description_calls 2>/dev/null || echo 0)

@@ -152,6 +152,8 @@ floor_case() {
         eval "$(cat "$PREFIX")"
         log_message() { :; }
         worker_publish() { :; }
+        enabled() { return 1; }
+        load_profile() { return 0; }
         retire_listener() { :; }
         RUN=$COLOROS_RUNTIME_DIR
         SESSION=$RUN/session.test
@@ -283,6 +285,66 @@ run_prefix '
     [ "$screen:$applied" = asleep:125 ] && [ "$next_power" -gt "$SECONDS" ] && [ "$next_focus" = 0 ]
 '
 check keyguard-and-missed-wake-fallback 0 $?
+
+# Conflicting lock evidence is unknown, including two explicit values.
+run_prefix '
+    limited() { printf "%s\n" "KeyguardServiceDelegate" "  showing=false" "mKeyguardShowing=true"; }
+    ! keyguard_snapshot || exit 1
+    limited() { printf "%s\n" "mKeyguardShowing=true" "mKeyguardShowing=false"; }
+    ! keyguard_snapshot || exit 2
+    limited() { printf "%s\n" "KeyguardServiceDelegate" "  showing=false" "mKeyguardShowing=false"; }
+    [ "$(keyguard_snapshot)" = unlocked ]
+'
+check conflicting-lock-evidence 0 $?
+
+run_prefix '
+    limited() {
+        if [ "$2" = activity ]; then
+            printf "%s\n" "Display #0" "topResumedActivity=other.game/.A" "Display #1" "topResumedActivity=null" "mTopFocusedDisplayId=1"
+        else
+            printf "%s\n" "mCurrentFocus=actual.app/.Main"
+        fi
+    }
+    [ "$(foreground_snapshot)" = actual.app ]
+'
+check focused-display-missing-activity 0 $?
+
+run_prefix '
+    screen=awake next_focus=60 last_confirm_cs=1 confirm_pending=0 confirm_gap_cs=50 now_cs=100
+    monotonic_cs() { uptime=$now_cs; }
+    checks=0
+    sync_foreground() { checks=$((checks + 1)); confirm_pending=0; }
+    schedule_confirm
+    now_cs=121; request_foreground
+    now_cs=149; request_foreground
+    [ "$checks:$confirm_pending:$confirm_start_cs" = 0:1:100 ] || exit 1
+    now_cs=150; request_foreground
+    [ "$checks:$confirm_pending" = 1:0 ]
+'
+check early-focus-keeps-confirmation 0 $?
+
+run_prefix '
+    preferred=rust fallback=1 backend=shell rust_retry_at=1800
+    switch_to_rust() { exit 1; }
+    apply_backend_preference
+    [ "$fallback:$backend:$rust_retry_at" = 1:shell:1800 ]
+'
+check reload-retains-fallback 0 $?
+
+COLOROS_RUNTIME_DIR=$work/owner-cleanup bash -c '
+    eval "$(cat "$PREFIX")"
+    SESSION=$RUN/session.local; mkdir -p "$SESSION"
+    boot_id() { echo boot; }
+    identity_matches() { [ "$1:$2" = "$$:9" ]; }
+    retire_listener() { :; }; enabled() { return 0; }
+    printf "%s 9 boot session.local\n" "$$" > "$RUN/owner"
+    supervisor_cleanup
+    [ ! -e "$RUN/owner" ] || exit 1
+    printf "%s 9 boot session.other\n" "$$" > "$RUN/owner"
+    supervisor_cleanup
+    [ -e "$RUN/owner" ]
+' self
+check cleanup-matches-full-owner 0 $?
 
 export CONTROL_DISPATCH=$(sed -n '/^case "${1:-}" in/,$p' "$repo/module/service.sh")
 COLOROS_RUNTIME_DIR=$work/stop bash -c '
