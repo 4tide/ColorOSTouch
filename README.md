@@ -3,7 +3,7 @@
 > **语言 / Language**: 简体中文 | [English](README.en.md)
 
 [![Latest release](https://img.shields.io/github/v/release/4tide/ColorOSTouch?style=flat-square&label=latest%20release)](https://github.com/4tide/ColorOSTouch/releases/latest)
-[![Module version](https://img.shields.io/badge/module%20version-2.4.1-007ec6?style=flat-square)](https://github.com/4tide/ColorOSTouch/blob/main/module/module.prop)
+[![Module version](https://img.shields.io/badge/module%20version-2.4.2-007ec6?style=flat-square)](https://github.com/4tide/ColorOSTouch/blob/main/module/module.prop)
 [![Platform](https://img.shields.io/badge/platform-ColorOS%2013%2B%20%7C%20Android%2013%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#前置条件)
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/4tide/ColorOSTouch/release.yml?branch=main&style=flat-square&label=release%20workflow)](https://github.com/4tide/ColorOSTouch/actions/workflows/release.yml)
